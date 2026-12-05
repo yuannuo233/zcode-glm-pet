@@ -39,10 +39,12 @@
 
   /* ---------- 舞台：固定机位，角色由页面 推动 左右走动 ---------- */
   .stage-wrap { position: relative; height: clamp(200px, 68vw, 320px); overflow: hidden; cursor: pointer; user-select: none; }
-  .stage { position: absolute; left: 0; top: 0; }
+  .stage { position: absolute; inset: 0; }
+  /* 每层自己按片段尺寸/锚点定位：切换时旧层不会被新层的画布拉伸，残影只在极短的淡出期内出现 */
   .layer {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    opacity: 0; transition: opacity 0.26s ease; pointer-events: none;
+    position: absolute; left: 0; top: 0;
+    opacity: 0; transition: opacity 0.1s linear; pointer-events: none;
+    transform-origin: center center;
   }
   .layer.on { opacity: 1; }
   .bubble {
@@ -206,7 +208,10 @@
 
   const $ = (id) => document.getElementById(id);
   const wrap = $("stageWrap"), stage = $("stage"), bubble = $("bubble"), zzz = $("zzz"), notice = $("notice");
-  const layers = [{ video: $("videoA"), poster: $("posterA") }, { video: $("videoB"), poster: $("posterB") }];
+  const layers = [
+    { video: $("videoA"), poster: $("posterA"), meta: null },
+    { video: $("videoB"), poster: $("posterB"), meta: null },
+  ];
 
   let transport = null;
   let locale = navigator.language && navigator.language.toLowerCase().startsWith("en") ? "en" : "zh-CN";
@@ -332,9 +337,26 @@
     }
   }
 
-  function swapIn(el) {
+  // 连续动作（待机/走/跑/转身）之间直接硬切：两组姿势叠在一起反而会看到「残影」。
+  // 表情、入睡、起床这类差异大的动作保留极短淡入，画面更柔和。
+  const LOCO = new Set(["idle", "walk", "run", "turn", "to-right", "to-front"]);
+  function swapIn(el, instant = false) {
     finishSwap();
     const from = layers[front];
+    const hide = (layer) => {
+      if (!layer) return;
+      layer.video.classList.remove("on");
+      layer.poster.classList.remove("on");
+      layer.video.pause();
+    };
+    if (instant) {
+      el.style.transition = "none";
+      el.classList.add("on");
+      hide(from);
+      front = 1 - front;
+      requestAnimationFrame(() => { el.style.transition = ""; });
+      return;
+    }
     el.style.zIndex = 2;
     el.classList.add("on");
     swappingFrom = from;
@@ -344,12 +366,8 @@
       swappingFrom = null;
       swapTimer = 0;
       el.style.zIndex = "";
-      if (prev) {
-        prev.video.classList.remove("on");
-        prev.poster.classList.remove("on");
-        prev.video.pause();
-      }
-    }, 280);
+      hide(prev);
+    }, 100);
   }
 
   // ---------- 舞台布局：所有片段共用同一锚点，机位固定 ----------
@@ -358,21 +376,32 @@
     return { W, H, scale: (H * 0.72) / (manifest?.charHeight || 440), anchorY: H - H * 0.03 };
   }
 
-  /** 摆好当前片段：锚点钉在 pet.x，镜像片段用画布右侧的锚点。气泡贴头顶，Zzz 贴头侧。 */
+  /** 每层按自己的片段尺寸/锚点定位，锚点都钉在 pet.x；这样过渡期内两层仍然对齐，不会互相拉伸。 */
   function place() {
-    const clip = current?.clip;
-    if (!clip || pet.x == null) return;
+    if (pet.x == null) return;
     const m = metrics();
-    stage.style.width = clip.width * m.scale + "px";
-    stage.style.height = clip.height * m.scale + "px";
-    const ax = current.mirrored ? clip.width - clip.anchor[0] : clip.anchor[0];
-    const left = pet.x - ax * m.scale;
-    const top = m.anchorY - clip.anchor[1] * m.scale;
-    stage.style.transform = `translate(${left}px, ${top}px)`;
-    const head = clip.firstBox || [0, 0, clip.width, clip.height];
+    let curLeft = 0, curTop = 0, curClip = null, curScale = m.scale;
+    for (const layer of layers) {
+      const meta = layer.meta;
+      if (!meta) continue;
+      const { clip, mirrored } = meta;
+      const w = clip.width * m.scale, h = clip.height * m.scale;
+      const ax = mirrored ? clip.width - clip.anchor[0] : clip.anchor[0];
+      const left = pet.x - ax * m.scale;
+      const top = m.anchorY - clip.anchor[1] * m.scale;
+      layer.video.style.width = w + "px";
+      layer.video.style.height = h + "px";
+      layer.video.style.transform = `translate(${left}px, ${top}px)${mirrored ? " scaleX(-1)" : ""}`;
+      layer.poster.style.width = w + "px";
+      layer.poster.style.height = h + "px";
+      layer.poster.style.transform = `translate(${left}px, ${top}px)`;
+      if (meta === current) { curLeft = left; curTop = top; curClip = clip; }
+    }
+    if (!curClip) return;
+    const head = curClip.firstBox || [0, 0, curClip.width, curClip.height];
     bubble.style.left = clamp(pet.x, 60, m.W - 60) + "px";
-    bubble.style.bottom = m.H - (top + head[1] * m.scale) + 8 + "px";
-    zzz.style.transform = `translate(${left + (head[0] + (head[2] - head[0]) * 0.14) * m.scale}px, ${top + head[1] * m.scale - 26}px)`;
+    bubble.style.bottom = m.H - (curTop + head[1] * curScale) + 8 + "px";
+    zzz.style.transform = `translate(${curLeft + (head[0] + (head[2] - head[0]) * 0.14) * curScale}px, ${curTop + head[1] * curScale - 26}px)`;
   }
 
   function ready(v) {
@@ -392,6 +421,7 @@
     inflight = { id, at };
     const back = layers[1 - front];
     const v = back.video;
+    const prevId = current?.id;
     // 朝向：face=right 的片段朝右播；她面朝左时镜像播放（转身片段 face=left 同理）
     const mirrored = (clip.face === "right" && pet.facing === -1) || (clip.face === "left" && pet.facing === 1);
     try {
@@ -400,21 +430,22 @@
       finishSwap();
       v.pause();
       v.loop = !!clip.loop;
-      v.style.transform = mirrored ? "scaleX(-1)" : "";
       if (v.dataset.src !== url) { v.dataset.src = url; v.src = url; v.load(); }
       await ready(v);
       if (token !== switching) return;
       const duration = v.duration || clip.frames / clip.fps;
       const elapsed = (Date.now() - at) / 1000;
       const offset = clip.loop ? elapsed % duration : clamp(elapsed, 0, Math.max(duration - 0.06, 0));
-      if (offset > 0.04) v.currentTime = offset;
+      // 复用同一个 blob 时也要回到起点，否则会带着上一段的末帧开始播
+      try { v.currentTime = offset; } catch { /* 尚未就绪时忽略 */ }
       await v.play().catch(() => {});
       if (token !== switching) return;
       hideNotice();
-      swapIn(v);
       current = { id, at, clip, after, mirrored };
-      zzz.hidden = true;
+      back.meta = current;
       place();
+      swapIn(v, LOCO.has(id) && (prevId == null || LOCO.has(prevId)));
+      zzz.hidden = true;
       if (v.paused) void v.play().catch(() => {}); // 自动播放被拦时先兜住，等用户点击舞台再救活
     } catch (e) {
       showNotice(`${T().failed}：${e.message}`);
@@ -434,14 +465,14 @@
     if (token !== switching) return;
     finishSwap();
     const back = layers[1 - front];
-    back.poster.style.transform = "";
     back.poster.src = url;
     await back.poster.decode().catch(() => {});
     if (token !== switching) return;
     hideNotice();
-    swapIn(back.poster);
     current = { id: null, hold: name, clip, mirrored: false };
+    back.meta = current;
     place();
+    swapIn(back.poster, true);
   }
 
   // 一次性动作播完的接续：优先扩展指定的 after，其次排队中的转身/出发，
@@ -499,7 +530,8 @@
       return;
     }
     ctrl.mode = "moving";
-    void showClip(ctrl.run ? "run" : "walk", Date.now(), null);
+    const want = ctrl.run ? "run" : "walk";
+    if (current?.id !== want) void showClip(want, Date.now(), null);
     if (!moveRaf) moveRaf = requestAnimationFrame(moveLoop);
   }
 
