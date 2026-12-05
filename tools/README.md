@@ -29,7 +29,7 @@ ffmpeg。注意解码 VP9 alpha 视频必须走 `libvpx-vp9`（脚本里已经�
 
 ```bat
 set XING_API_KEY=你的天翼开放平台密钥
-python tools/generate_clip.py --image raw/generated/first-frame-green.png --prompt raw/generated/prompt.txt --out raw/generated/new-clip.mp4
+python tools/generate_clip.py --image raw/generated/first-frame-green.png --prompt-file raw/generated/prompt.txt --out raw/generated/new-clip.mp4
 ```
 
 密钥只从环境变量 `XING_API_KEY` 读取，**不要**把密钥写进任何文件。
