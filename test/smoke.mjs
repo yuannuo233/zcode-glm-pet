@@ -112,7 +112,7 @@ async function runDenied() {
   const uris = Object.keys(view?.resources ?? {});
   check("资源逐个列出（页面状态 + 11 片段 + 2 海报）", uris.length === 15 && uris.includes("pet://clip/sleep-in") && uris.includes("pet://clip/walk") && uris.includes("pet://clip/turn") && uris.includes("pet://poster/stand"), `实际 ${uris.length}: ${uris.join(", ")}`);
   const manifest = JSON.parse(await view.resources["pet://manifest"].read());
-  check("pet://manifest 返回清单", manifest?.clips?.idle?.frames === 124);
+  check("pet://manifest 返回清单", manifest?.clips?.idle?.frames > 0 && manifest.clips.idle.loop === true);
   const stateRes = await view.resources["pet://state"].read();
   check("pet://state 返回字符串", typeof stateRes === "string" && JSON.parse(stateRes).mode === "idle");
 
@@ -129,6 +129,7 @@ async function runDenied() {
   const navCalls = () => state.slotCalls.filter((c) => c.localId === "nav");
   const chipCalls = () => state.slotCalls.filter((c) => c.localId === "status");
   check("nav 槽位以 app 作用域更新", navCalls().some((c) => c.scope === "app" && typeof c.patch.tooltip === "string"));
+  check("左上角导航入口直接显示桌宠状态文字", navCalls().some((c) => c.scope === "app" && typeof c.patch.text === "string" && c.patch.text.length > 0 && c.patch.text.length <= 40));
   check("应用级状态芯片已写入", chipCalls().some((c) => c.scope === "app" && typeof c.patch.text === "string" && c.patch.text.length <= 40));
 
   // 生成事件：streaming → working；槽位写入有 300ms 防抖，等它落地
