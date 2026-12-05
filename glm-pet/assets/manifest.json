@@ -5,29 +5,29 @@
   "clips": {
     "idle": {
       "file": "idle.webm",
-      "width": 482,
+      "width": 492,
       "height": 476,
       "fps": 24.0,
-      "frames": 124,
+      "frames": 119,
       "loop": true,
       "anchor": [
-        202.0,
+        205.4,
         458.4
       ],
-      "bytes": 1421203,
+      "bytes": 1327436,
       "firstBox": [
-        33,
-        19,
-        446,
-        458
+        24,
+        24,
+        447,
+        459
       ],
       "lastBox": [
-        33,
-        18,
+        22,
+        24,
         446,
-        458
+        459
       ],
-      "title": "待机",
+      "title": "待机（无缝呼吸摆动）",
       "face": "front"
     },
     "wave": {
@@ -41,7 +41,7 @@
         204.3,
         475.1
       ],
-      "bytes": 1232297,
+      "bytes": 1429300,
       "firstBox": [
         36,
         36,
@@ -54,7 +54,8 @@
         448,
         475
       ],
-      "title": "挥手打招呼"
+      "title": "挥手打招呼",
+      "face": "front"
     },
     "happy": {
       "file": "happy.webm",
@@ -67,7 +68,7 @@
         228.1,
         489.5
       ],
-      "bytes": 1320476,
+      "bytes": 1522260,
       "firstBox": [
         60,
         50,
@@ -80,7 +81,8 @@
         471,
         489
       ],
-      "title": "开心跳一下"
+      "title": "开心跳一下",
+      "face": "front"
     },
     "angry": {
       "file": "angry.webm",
@@ -93,7 +95,7 @@
         227.4,
         456.9
       ],
-      "bytes": 1240454,
+      "bytes": 1419138,
       "firstBox": [
         59,
         18,
@@ -106,7 +108,8 @@
         487,
         457
       ],
-      "title": "生气鼓脸"
+      "title": "生气鼓脸",
+      "face": "front"
     },
     "sleep-in": {
       "file": "sleep-in.webm",
@@ -119,7 +122,7 @@
         403.6,
         463.1
       ],
-      "bytes": 2083841,
+      "bytes": 2350074,
       "firstBox": [
         235,
         23,
@@ -133,12 +136,7 @@
         477
       ],
       "title": "入睡：打哈欠→眼罩滑落→躺下",
-      "pan": {
-        "from": 0,
-        "to": 1,
-        "start": 0.3,
-        "end": 0.55
-      }
+      "face": "front"
     },
     "to-right": {
       "file": "to-right.webm",
@@ -151,7 +149,7 @@
         312.4,
         480.2
       ],
-      "bytes": 687520,
+      "bytes": 770650,
       "firstBox": [
         169,
         36,
@@ -169,29 +167,29 @@
     },
     "walk": {
       "file": "walk.webm",
-      "width": 464,
+      "width": 450,
       "height": 482,
       "fps": 24.0,
-      "frames": 44,
+      "frames": 119,
       "loop": true,
       "anchor": [
-        279.0,
+        270.4,
         461.2
       ],
-      "bytes": 562401,
+      "bytes": 1423212,
       "firstBox": [
-        51,
-        25,
-        441,
-        464
+        52,
+        19,
+        419,
+        458
       ],
       "lastBox": [
-        55,
-        26,
-        443,
-        464
+        56,
+        18,
+        420,
+        459
       ],
-      "title": "走路",
+      "title": "走路（无缝循环）",
       "face": "right"
     },
     "to-front": {
@@ -205,7 +203,7 @@
       "file": "to-front.webm",
       "frames": 54,
       "loop": false,
-      "bytes": 657181,
+      "bytes": 737559,
       "firstBox": [
         48,
         23,
@@ -232,7 +230,7 @@
         247.5,
         464.9
       ],
-      "bytes": 511509,
+      "bytes": 565651,
       "firstBox": [
         36,
         26,
@@ -259,7 +257,7 @@
         335.4,
         467.4
       ],
-      "bytes": 591905,
+      "bytes": 654626,
       "firstBox": [
         91,
         24,
@@ -286,7 +284,7 @@
       "file": "wake.webm",
       "frames": 122,
       "loop": false,
-      "bytes": 1212178,
+      "bytes": 1359907,
       "firstBox": [
         36,
         192,
@@ -300,12 +298,7 @@
         463
       ],
       "title": "睡醒起床（倒放）",
-      "pan": {
-        "from": 1,
-        "to": 0,
-        "start": 0.45,
-        "end": 0.72
-      }
+      "face": "front"
     }
   },
   "posters": {
