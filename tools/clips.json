@@ -3,7 +3,7 @@
   "reference": "idle",
   "charHeight": 440,
   "clips": [
-    { "id": "idle", "source": "raw/idle-loop.webm", "loop": true, "face": "front", "title": "待机" },
+    { "id": "idle", "source": "raw/idle-smooth.webm", "loop": true, "loopBlend": 4, "face": "front", "title": "待机（无缝呼吸摆动）" },
     { "id": "wave", "source": "raw/wave.webm", "loop": false, "face": "front", "title": "挥手打招呼" },
     { "id": "happy", "source": "raw/happy-jump.webm", "loop": false, "face": "front", "title": "开心跳一下" },
     { "id": "angry", "source": "raw/angry.webm", "loop": false, "face": "front", "title": "生气鼓脸" },
@@ -11,8 +11,8 @@
 
     { "id": "to-right", "source": "raw/walk-turn.webm", "range": [0, 53], "loop": false,
       "stabilize": "head", "anchorX": "hips", "face": "right", "title": "转身向右" },
-    { "id": "walk", "source": "raw/walk-turn.webm", "range": [57, 105], "loop": true, "loopBlend": 4,
-      "stabilize": "head", "anchorX": "hips", "face": "right", "title": "走路" },
+    { "id": "walk", "source": "raw/walk-smooth.webm", "loop": true, "loopBlend": 4,
+      "stabilize": "head", "anchorX": "hips", "face": "right", "title": "走路（无缝循环）" },
     { "id": "to-front", "reverse": "to-right", "speed": 1, "loop": false, "face": "front", "title": "转回正面" },
     { "id": "run", "source": "raw/run.webm", "range": [66, 102], "loop": true, "loopBlend": 3,
       "stabilize": "head", "anchorX": "hips", "face": "right", "title": "奔跑" },
