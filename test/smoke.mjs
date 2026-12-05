@@ -104,13 +104,14 @@ async function runDenied() {
   const { ctx, state, dataPath } = mockCtx({ denySessions: true });
   const mod = await import(pathToFileURL(join(ctx.extension.path, "extension", "index.mjs")));
   const t0 = Date.now();
-  await mod.activate(ctx);
+  const pet = await mod.activate(ctx);
   check("activate（未授权）在 2s 内完成", Date.now() - t0 < 2000);
 
   const view = state.views.get("panel");
   check("视图 panel 已注册", !!view && view.entry === "views/pet.html");
   const uris = Object.keys(view?.resources ?? {});
-  check("资源逐个列出（页面状态 + 11 片段 + 2 海报）", uris.length === 15 && uris.includes("pet://clip/sleep-in") && uris.includes("pet://clip/walk") && uris.includes("pet://clip/turn") && uris.includes("pet://poster/stand"), `实际 ${uris.length}: ${uris.join(", ")}`);
+  const wantedClips = ["sleep-in", "walk", "turn", "idle", "egg", "zsign", "smug", "doxy", "thunder"];
+  check("资源逐个列出（状态 + 全部片段 + 海报）", uris.length >= 15 && wantedClips.every((id) => uris.includes(`pet://clip/${id}`)) && uris.includes("pet://poster/stand"), `实际 ${uris.length}: ${uris.join(", ")}`);
   const manifest = JSON.parse(await view.resources["pet://manifest"].read());
   check("pet://manifest 返回清单", manifest?.clips?.idle?.frames > 0 && manifest.clips.idle.loop === true);
   const stateRes = await view.resources["pet://state"].read();
@@ -122,6 +123,12 @@ async function runDenied() {
 
   const reacted = await view.tools.react.run({ kind: "wave" });
   check("react(wave) 播放挥手并记一次互动", reacted.structuredContent.clip === "wave" && reacted.structuredContent.stats.reactions === 1);
+
+  // GLM 梗表情：触发后进入一次性动作，结束后能回到待机
+  for (const kind of ["egg", "zsign", "smug", "doxy", "thunder"]) {
+    const r = await view.tools.react.run({ kind });
+    check(`react(${kind}) 表情触发`, r.structuredContent.clip === kind && r.structuredContent.after === "idle");
+  }
 
   const prefs = await view.tools.set_prefs.run({ autoSleepMinutes: 15, bubbles: false });
   check("set_prefs 生效并写入 settings", prefs.structuredContent.prefs.autoSleepMinutes === 15 && state.settingsWrites.length === 1);
@@ -149,6 +156,16 @@ async function runDenied() {
   await sleep(8300);
   const s2 = await view.tools.get_state.run();
   check("静默 8s 后回到待机（未授权路径）", s2.structuredContent.mode === "idle");
+
+  // 新版本提醒：宿主注入后进入状态，导航提示角标出现，忽略后清除
+  await view.tools.set_prefs.run({ bubbles: true }); // 前面的 set_prefs 测试关掉了气泡
+  pet.reportUpdate({ version: "99.0.0", url: "https://example.com" });
+  await sleep(400);
+  const upd = await view.tools.get_state.run();
+  check("新版本提醒进入状态与气泡", upd.structuredContent.update?.version === "99.0.0" && String(upd.structuredContent.bubble?.text ?? "").includes("99.0.0"));
+  check("有新版本时导航显示提醒角标", navCalls().some((c) => c.scope === "app" && c.patch.badge === "dot" && String(c.patch.tooltip ?? "").includes("99.0.0")));
+  const dismissed = await view.tools.dismiss_update.run({ version: "99.0.0" });
+  check("忽略新版本后提醒清除", dismissed.structuredContent.update === null && navCalls().some((c) => c.scope === "app" && c.patch.badge !== "dot"));
 
   await mod.deactivate();
   const before = state.slotCalls.length;
