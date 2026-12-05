@@ -287,8 +287,10 @@ export function createPet(ctx, io = {}) {
     const speed = liveSpeed([...S.sessions.values()].find((s) => s.status === "running"));
     // 左侧导航：工具提示写状态；角标干活时显示实时速度（tok/s），需要用户时亮小圆点
     const navPatch = {
+      // 左上角主导航入口直接显示状态文字（新建任务旁边），不再只藏在 tooltip 里
+      text: chipText(petState, speed),
       tooltip: statusLine(petState, "nav"),
-      badge: S.mode === "waiting" ? "dot" : S.mode === "working" && speed != null ? Math.min(9999, Math.round(speed)) : null,
+      badge: S.mode === "waiting" ? "dot" : S.mode === "working" && speed != null ? Math.max(1, Math.min(9999, Math.round(speed))) : null,
     };
     const navKey = JSON.stringify(navPatch);
     if (navKey !== lastNavPatch) {
@@ -346,6 +348,8 @@ export function createPet(ctx, io = {}) {
         if (s.status === "running" && now() - at >= SILENCE_MS) {
           s.status = "idle";
           recomputeMode();
+          // 没有 sessions.read 授权时，也靠“生成停顿”判断一轮结束并庆祝一下
+          celebrate();
           bump();
         }
       });
