@@ -18,7 +18,7 @@
 const VIEW_ID = "panel";
 const SLOT_NAV = "nav";
 const SLOT_STATUS = "status";
-const REACTIONS = ["wave", "happy", "angry"];
+const REACTIONS = ["wave", "happy", "angry", "egg", "zsign", "smug", "doxy", "thunder"];
 const TICK_MS = 20_000; // 自动睡觉的巡检间隔
 const SILENCE_MS = 8_000; // 未授权时，生成停顿多久算“这一轮结束了”
 const SPEED_STALE_MS = 5_000; // 生成速度多久没刷新就不再显示
@@ -29,10 +29,20 @@ const LINES = {
     wave: ["嗨～我在呢！", "需要我帮忙吗？", "今天也要加油鸭！"],
     happy: ["完成啦！", "搞定～", "收工！"],
     angry: ["哼！", "气鼓鼓！", "不理你了…"],
+    egg: ["发鸡蛋啦，接好！", "赛博鸡蛋管够～", "免费额度，拿去拿去！"],
+    zsign: ["Z 牌在手，天下我有！", "看我这枚 Z！", "认准这个 Z～"],
+    smug: ["什么叫开源之光啊～", "战术后仰，懂的都懂", "这波我在大气层"],
+    doxy: ["困了困了…", "Zzz……别吵", "我就眯一小会儿…"],
+    thunder: ["想了十分钟了！！😡😡😡", "到底想好没有啊！", "再想想就要暴走了！"],
     sleep: ["困了……先眯一会儿", "Zzz……", "打个盹，有事叫我"],
     wake: ["啊！醒了醒了！", "嗯？什么事？", "我醒了～"],
     working: ["努力干活中…", "让我想想…", "敲敲敲…"],
     waiting: ["轮到你确认啦～", "在等你哦！"],
+    update: {
+      bubble: "发现新版本 v{version} 啦，去插件市场更新一下吧～",
+      nav: "发现新版本 v{version}，去插件市场更新一下吧～",
+      chip: "🦊 发现新版本 🆕",
+    },
     status: {
       idle: { nav: "GLM 桌宠 · 待命中", chip: "🦊 待命中" },
       working: { nav: "GLM 桌宠 · 正在干活", chip: "🦊 干活中", chipSpeed: "🦊 干活中 · {speed} tok/s" },
@@ -45,10 +55,21 @@ const LINES = {
     wave: ["Hi~ I'm here!", "Need a hand?", "Let's make today count!"],
     happy: ["All done!", "Finished~", "Nice work!"],
     angry: ["Hmph!", "Grrr!", "I'm not talking to you…"],
+    egg: ["Free eggs for everyone!", "Cyber eggs, all you can eat~", "Here, take my eggs!"],
+    zsign: ["Z power!", "Behold the Z!", "Recognize this Z~"],
+    smug: ["The light of open source~", "Lean back and bask", "I'm on another level"],
+    doxy: ["So sleepy…", "Zzz… shh", "Just a tiny nap…"],
+    thunder: ["Ten minutes of thinking!! 😡😡😡", "Have you decided yet?!", "One more minute and I'll explode!"],
+
     sleep: ["So sleepy… just a nap", "Zzz……", "Napping, wake me if you need me"],
     wake: ["Ah! I'm up, I'm up!", "Hm? What is it?", "I'm awake~"],
     working: ["Hard at work…", "Let me think…", "Clickety-clack…"],
     waiting: ["Your turn to confirm~", "Waiting for you!"],
+    update: {
+      bubble: "New version v{version} is out~ update me in the plugin market!",
+      nav: "New version v{version} is out! Update it in the plugin market~",
+      chip: "🦊 new version 🆕",
+    },
     status: {
       idle: { nav: "GLM Pet · ready", chip: "🦊 ready" },
       working: { nav: "GLM Pet · working", chip: "🦊 working", chipSpeed: "🦊 working · {speed} tok/s" },
@@ -137,6 +158,8 @@ export function createPet(ctx, io = {}) {
     prefs: { autoSleepMinutes: 5, bubbles: true },
     stats: { turnsDone: 0, tokens: 0, reactions: 0, since: now() },
     lastActivityAt: now(),
+    update: null, // { version, url, checkedAt }：远端发现新版本时由宿主填入
+    dismissedUpdate: null, // 用户点“知道了”后记下的版本，避免反复提醒
     rev: 0,
   };
   let wakeGuardUntil = 0; // 刚醒后的短暂保护期：期间的其他动作不覆盖起床动画
@@ -195,6 +218,7 @@ export function createPet(ctx, io = {}) {
       granted: S.granted,
       prefs: { ...S.prefs },
       stats: { ...S.stats },
+      update: S.update && S.update.version !== S.dismissedUpdate ? S.update : null,
       manifest,
     };
   }
@@ -254,6 +278,26 @@ export function createPet(ctx, io = {}) {
     bump();
   }
 
+  /** 宿主检查到新版本时调用：更新导航提示并让桌宠说一句话；失败/无更新时静默。 */
+  function reportUpdate(info) {
+    if (disposed || !info?.version) return;
+    const version = String(info.version);
+    if (version === ctx.extension?.version || version === S.dismissedUpdate) return;
+    const changed = !S.update || S.update.version !== version;
+    S.update = { version, url: info.url || null, checkedAt: now() };
+    if (changed) {
+      const line = (LINES[locale] ?? LINES["zh-CN"]).update.bubble.replace("{version}", version);
+      say(line, 8000);
+    }
+    bump();
+  }
+
+  function dismissUpdate(version) {
+    if (!version || (S.update && S.update.version !== version)) return;
+    S.dismissedUpdate = version;
+    bump();
+  }
+
   function setMode(mode) {
     if (S.mode === mode) return;
     S.mode = mode;
@@ -286,11 +330,17 @@ export function createPet(ctx, io = {}) {
     const petState = S.asleep ? "asleep" : S.mode;
     const speed = liveSpeed([...S.sessions.values()].find((s) => s.status === "running"));
     // 左侧导航：工具提示写状态；角标干活时显示实时速度（tok/s），需要用户时亮小圆点
+    const hasUpdate = !!(S.update && S.update.version !== S.dismissedUpdate);
+    const updateTip = hasUpdate
+      ? (LINES[locale] ?? LINES["zh-CN"]).update.nav.replace("{version}", S.update.version)
+      : "";
     const navPatch = {
       // 左上角主导航入口直接显示状态文字（新建任务旁边），不再只藏在 tooltip 里
-      text: chipText(petState, speed),
-      tooltip: statusLine(petState, "nav"),
-      badge: S.mode === "waiting" ? "dot" : S.mode === "working" && speed != null ? Math.max(1, Math.min(9999, Math.round(speed))) : null,
+      text: hasUpdate ? (LINES[locale] ?? LINES["zh-CN"]).update.chip : chipText(petState, speed),
+      // 有新版本时悬停直接说"发现新版本"，不再拼上"待命中"之类的状态
+      tooltip: hasUpdate ? updateTip : statusLine(petState, "nav"),
+      // 角标优先级：等你确认 > 新版本提醒 > 干活速度
+      badge: S.mode === "waiting" ? "dot" : hasUpdate ? "dot" : S.mode === "working" && speed != null ? Math.max(1, Math.min(9999, Math.round(speed))) : null,
     };
     const navKey = JSON.stringify(navPatch);
     if (navKey !== lastNavPatch) {
@@ -485,7 +535,7 @@ export function createPet(ctx, io = {}) {
           description: "让桌宠做一个动作",
           inputSchema: {
             type: "object",
-            properties: { kind: { type: "string", enum: ["wave", "happy", "angry", "poke", "sleep", "wake"] } },
+            properties: { kind: { type: "string", enum: ["wave", "happy", "angry", "poke", "sleep", "wake", "egg", "zsign", "smug", "doxy", "thunder"] } },
             required: ["kind"],
           },
           run: async (args) => {
@@ -522,6 +572,21 @@ export function createPet(ctx, io = {}) {
             }
           },
         },
+        check_update: {
+          description: "立即检查插件是否有新版本（从 GitHub 公开发布清单读取）",
+          run: async () => {
+            const found = await io.checkUpdate?.();
+            return ok({ update: snapshot().update, found: found || null });
+          },
+        },
+        dismiss_update: {
+          description: "忽略当前的新版本提醒",
+          inputSchema: { type: "object", properties: { version: { type: "string" } } },
+          run: async (args) => {
+            dismissUpdate(args?.version);
+            return ok({ update: snapshot().update });
+          },
+        },
       },
       resources,
       onDidOpen(view) {
@@ -545,6 +610,10 @@ export function createPet(ctx, io = {}) {
     ctx.commands.register("poke", () => react("poke"));
     ctx.commands.register("sleep", () => sleep());
     ctx.commands.register("wake", () => wake());
+    ctx.commands.register("check_update", async () => {
+      const found = await io.checkUpdate?.();
+      return found || { update: snapshot().update };
+    });
     ctx.commands.register("connect", async () => {
       try {
         const res = await ctx.grants.request();
@@ -605,5 +674,5 @@ export function createPet(ctx, io = {}) {
     assetCache.clear();
   }
 
-  return { start, dispose };
+  return { start, dispose, reportUpdate };
 }
