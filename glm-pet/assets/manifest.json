@@ -111,6 +111,141 @@
       "title": "生气鼓脸",
       "face": "front"
     },
+    "egg": {
+      "file": "egg.webm",
+      "width": 854,
+      "height": 652,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        457.3,
+        579.2
+      ],
+      "bytes": 1746107,
+      "firstBox": [
+        289,
+        140,
+        703,
+        580
+      ],
+      "lastBox": [
+        289,
+        140,
+        704,
+        580
+      ],
+      "title": "发鸡蛋（赛博鸡蛋）",
+      "face": "front"
+    },
+    "zsign": {
+      "file": "zsign.webm",
+      "width": 628,
+      "height": 518,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        324.1,
+        498.8
+      ],
+      "bytes": 1376685,
+      "firstBox": [
+        156,
+        59,
+        570,
+        499
+      ],
+      "lastBox": [
+        156,
+        59,
+        570,
+        499
+      ],
+      "title": "举 Z 牌",
+      "face": "front"
+    },
+    "smug": {
+      "file": "smug.webm",
+      "width": 600,
+      "height": 496,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        319.7,
+        467.9
+      ],
+      "bytes": 1532782,
+      "firstBox": [
+        151,
+        28,
+        566,
+        468
+      ],
+      "lastBox": [
+        151,
+        29,
+        566,
+        468
+      ],
+      "title": "战术后仰（开源之光）",
+      "face": "front"
+    },
+    "doxy": {
+      "file": "doxy.webm",
+      "width": 526,
+      "height": 530,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        213.2,
+        488.9
+      ],
+      "bytes": 1310513,
+      "firstBox": [
+        45,
+        49,
+        460,
+        489
+      ],
+      "lastBox": [
+        45,
+        50,
+        459,
+        489
+      ],
+      "title": "犯困打盹（Zzz）",
+      "face": "front"
+    },
+    "thunder": {
+      "file": "thunder.webm",
+      "width": 606,
+      "height": 586,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        310.7,
+        564.3
+      ],
+      "bytes": 2357646,
+      "firstBox": [
+        143,
+        125,
+        557,
+        564
+      ],
+      "lastBox": [
+        143,
+        126,
+        557,
+        565
+      ],
+      "title": "雷霆思考（想了十分钟）",
+      "face": "front"
+    },
     "sleep-in": {
       "file": "sleep-in.webm",
       "width": 692,
