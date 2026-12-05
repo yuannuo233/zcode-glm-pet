@@ -1,6 +1,6 @@
 {
   "name": "glm-pet",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "GLM desktop pet for ZCode: a side-panel companion that reacts to your sessions, with an entry in the primary navigation and a status chip next to the composer.",
   "description_i18n": {
     "zh-CN": "GLM 桌宠：住在 ZCode 侧栏的小狐狸。会跟着会话状态切换动作和表情，左侧导航有入口，输入框旁有状态芯片。",
