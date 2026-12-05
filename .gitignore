@@ -18,3 +18,11 @@ test-output/
 # 系统杂项
 .DS_Store
 Thumbs.db
+
+# 生成中间产物 / 大体积源素材（成品在 glm-pet/assets/）
+raw/*.webm
+raw/*.mp4
+raw/*.png
+raw/generated/*.png
+raw/generated/*.mp4
+raw/generated/*.webm
