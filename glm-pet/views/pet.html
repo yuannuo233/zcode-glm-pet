@@ -86,6 +86,19 @@
   .cats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: 11.5px; }
   .cats b { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; font-weight: 400; }
   .sessions { margin-top: 6px; color: var(--muted); font-size: 12px; }
+  /* 新版本横幅 */
+  .update {
+    display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 7px 10px;
+    border: 1px solid var(--accent); border-radius: 10px; color: var(--text); font-size: 12px;
+  }
+  .update .u-ico { flex: none; font-size: 14px; }
+  .update .u-text { flex: 1; min-width: 0; }
+  .update .u-text a { color: var(--accent); }
+  .update button {
+    flex: none; padding: 3px 8px; border: 1px solid var(--line); border-radius: 7px;
+    background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; cursor: pointer;
+  }
+  .update button:hover { color: var(--text); }
 
   /* ---------- 操作 ---------- */
   .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
@@ -104,6 +117,28 @@
     background: transparent; color: var(--text); font: inherit;
   }
   .foot { margin-top: 10px; color: var(--muted); font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; }
+
+  /* ---------- 右键表情菜单 ---------- */
+  .ctxmenu {
+    position: fixed; z-index: 50; min-width: 208px; max-width: 260px;
+    padding: 6px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--bubble); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+  }
+  .ctxmenu .m-title {
+    grid-column: 1 / -1; padding: 3px 7px 6px; color: var(--muted);
+    font-size: 11px; letter-spacing: 0.04em;
+  }
+  .ctxmenu button {
+    display: flex; align-items: center; gap: 6px; min-width: 0;
+    padding: 7px 8px; border: 0; border-radius: 8px; cursor: pointer;
+    background: transparent; color: var(--text); font: inherit; font-size: 12px;
+    text-align: left; white-space: nowrap;
+  }
+  .ctxmenu button:hover, .ctxmenu button:focus-visible {
+    background: var(--surface); outline: none;
+  }
+  .ctxmenu button .mi { font-size: 15px; line-height: 1; flex: none; }
 </style>
 </head>
 <body>
@@ -120,6 +155,8 @@
     <div class="notice" id="notice" hidden></div>
   </section>
 
+  <div class="ctxmenu" id="ctxMenu" hidden role="menu"></div>
+
   <section class="card">
     <div class="row">
       <span class="dot" id="dot"></span>
@@ -134,11 +171,22 @@
     <div class="sessions" id="sessions" hidden></div>
   </section>
 
+  <section class="update" id="updateBanner" hidden>
+    <span class="u-ico">🆕</span>
+    <span class="u-text" id="updateText"></span>
+    <button type="button" id="btnUpdateLater"></button>
+  </section>
+
   <section class="actions" id="actions">
     <button type="button" data-kind="poke"></button>
     <button type="button" data-kind="wave"></button>
     <button type="button" data-kind="happy"></button>
     <button type="button" data-kind="angry"></button>
+    <button type="button" data-kind="egg"></button>
+    <button type="button" data-kind="zsign"></button>
+    <button type="button" data-kind="smug"></button>
+    <button type="button" data-kind="doxy"></button>
+    <button type="button" data-kind="thunder"></button>
     <button type="button" data-loco="walk"></button>
     <button type="button" data-loco="run"></button>
     <button type="button" data-loco="turn"></button>
@@ -175,7 +223,11 @@
       running: "{n} 个会话运行中",
       needs: "{n} 个等你确认",
       poke: "戳一戳", wave: "打招呼", happy: "开心一下", angry: "生气", sleep: "睡觉", wake: "起床",
+      egg: "发鸡蛋", zsign: "举 Z 牌", smug: "战术后仰", doxy: "犯困打盹", thunder: "雷霆思考",
+      menuTitle: "选个表情，小狐狸就演给你看",
       walk: "散步", run: "奔跑", turn: "转身",
+      updateText: "发现新版本 v{v}，去插件市场更新～",
+      updateLink: "更新说明", updateLater: "知道了",
       pokeHint: "点一下小狐狸试试",
       connect: "连接会话状态（需要授权）",
       connected: "已连接会话状态",
@@ -195,7 +247,11 @@
       running: "{n} session(s) running",
       needs: "{n} waiting for you",
       poke: "Poke", wave: "Wave", happy: "Cheer", angry: "Grump", sleep: "Sleep", wake: "Wake up",
+      egg: "Free eggs", zsign: "Z sign", smug: "Lean back", doxy: "Nap", thunder: "Thunder think",
+      menuTitle: "Pick a move, watch the fox act",
       walk: "Walk", run: "Run", turn: "Turn",
+      updateText: "New version v{v} available — update me in the plugin market~",
+      updateLink: "Release notes", updateLater: "Got it",
       pokeHint: "Click the fox",
       connect: "Connect session status (permission needed)",
       connected: "Session status connected",
@@ -637,6 +693,20 @@
     ].join(" · ");
     $("btnSleep").textContent = s.asleep ? T().wake : T().sleep;
     $("btnSleep").dataset.kind = s.asleep ? "wake" : "sleep";
+    renderUpdate(s);
+  }
+
+  function renderUpdate(s) {
+    const u = s.update;
+    const banner = $("updateBanner");
+    if (!u?.version) { banner.hidden = true; return; }
+    const t = T();
+    const el = $("updateText");
+    const link = u.url
+      ? ` <a href="${escapeHtml(u.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.updateLink)}</a>`
+      : "";
+    el.innerHTML = escapeHtml(fmt(t.updateText, { v: u.version })) + link;
+    banner.hidden = false;
   }
 
   function renderBubble(s) {
@@ -669,6 +739,7 @@
     $("lblSleep").textContent = t.autoSleep;
     for (const o of $("autoSleep").options) o.textContent = t.minutes[o.value] ?? o.value;
     $("lblBubbles").textContent = t.bubbles;
+    $("btnUpdateLater").textContent = t.updateLater;
     wrap.title = t.pokeHint;
   }
 
@@ -730,13 +801,95 @@
 
   function react(kind) { return transport?.call("react", { kind }).then(applyState, () => {}); }
 
+  // ---------- 右键表情菜单：在小狐狸身上点右键，选哪个就演哪个 ----------
+  const MENU_KINDS = ["poke", "wave", "happy", "angry", "egg", "zsign", "smug", "doxy", "thunder"];
+  const MENU_ICONS = { poke: "👉", wave: "👋", happy: "😄", angry: "😠", egg: "🥚", zsign: "🅾️", smug: "😏", doxy: "😴", thunder: "😡" };
+  let menuAt = null;
+
+  function buildMenu() {
+    const t = T();
+    const menu = $("ctxMenu");
+    menu.replaceChildren();
+    const title = document.createElement("div");
+    title.className = "m-title";
+    title.textContent = t.menuTitle ?? "选个表情";
+    menu.appendChild(title);
+    for (const kind of MENU_KINDS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("role", "menuitem");
+      btn.dataset.kind = kind;
+      const ico = document.createElement("span");
+      ico.className = "mi";
+      ico.textContent = MENU_ICONS[kind] ?? "✨";
+      btn.appendChild(ico);
+      btn.appendChild(document.createTextNode(t[kind] ?? kind));
+      menu.appendChild(btn);
+    }
+    // 睡眠/起床随状态切换，和底部按钮一致
+    const sleepBtn = document.createElement("button");
+    sleepBtn.type = "button";
+    sleepBtn.setAttribute("role", "menuitem");
+    sleepBtn.id = "menuSleep";
+    menu.appendChild(sleepBtn);
+    updateMenuSleep();
+  }
+
+  function updateMenuSleep() {
+    const b = $("menuSleep");
+    if (!b) return;
+    const t = T();
+    b.dataset.kind = state?.asleep ? "wake" : "sleep";
+    b.textContent = (MENU_ICONS[b.dataset.kind] ?? "💤") + " " + (state?.asleep ? t.wake : t.sleep);
+  }
+
+  function openMenu(x, y) {
+    const menu = $("ctxMenu");
+    buildMenu();
+    updateMenuSleep();
+    menu.hidden = false;
+    // 贴着鼠标弹，但不超出面板：留 8px 边距
+    const r = menu.getBoundingClientRect();
+    const left = Math.min(x, window.innerWidth - r.width - 8);
+    const top = Math.min(y, window.innerHeight - r.height - 8);
+    menu.style.left = Math.max(8, left) + "px";
+    menu.style.top = Math.max(8, top) + "px";
+    menuAt = { x, y };
+  }
+
+  function closeMenu() {
+    $("ctxMenu").hidden = true;
+    menuAt = null;
+  }
+
   function wire() {
     wrap.addEventListener("click", () => {
+      if (! $("ctxMenu").hidden) { closeMenu(); return; } // 右键菜单开着时，左键先关菜单
       // 兜底：个别宿主拦自动播放，用户点一下舞台就把当前片段救活
       const v = layers[front].video;
       if (current?.id && v.readyState >= 2 && v.paused) void v.play().catch(() => {});
       void react("poke");
     });
+    // 在桌宠身上右键 → 弹出表情菜单
+    wrap.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openMenu(ev.clientX, ev.clientY);
+    });
+    // 菜单项：点哪个就演哪个
+    $("ctxMenu").addEventListener("click", (ev) => {
+      const btn = ev.target.closest("button[data-kind]");
+      if (!btn) return;
+      ev.stopPropagation();
+      const kind = btn.dataset.kind;
+      closeMenu();
+      void react(kind); // 和底部按钮一致：sleep/wake 也由 react 工具内部处理
+    });
+    // 点菜单外 / 按 Esc 关掉
+    document.addEventListener("click", (ev) => {
+      if (! $("ctxMenu").hidden && ! ev.target.closest("#ctxMenu")) closeMenu();
+    });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeMenu(); });
     $("actions").addEventListener("click", (ev) => {
       const loco = ev.target.closest("button[data-loco]");
       if (loco) {
@@ -754,6 +907,11 @@
       if (btn) void react(btn.dataset.kind);
     });
     $("btnConnect").addEventListener("click", () => void transport?.call("request_access").then(applyState, () => {}));
+    $("btnUpdateLater").textContent = T().updateLater;
+    $("btnUpdateLater").addEventListener("click", () => {
+      const v = state?.update?.version;
+      if (v) void transport?.call("dismiss_update", { version: v }).then(applyState, () => {});
+    });
     $("autoSleep").addEventListener("change", (ev) => void transport?.call("set_prefs", { autoSleepMinutes: Number(ev.target.value) }).then(applyState, () => {}));
     $("bubbles").addEventListener("change", (ev) => void transport?.call("set_prefs", { bubbles: ev.target.checked }).then(applyState, () => {}));
     window.addEventListener("resize", () => {
