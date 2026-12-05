@@ -7,6 +7,13 @@
     { "id": "wave", "source": "raw/wave.webm", "loop": false, "face": "front", "title": "挥手打招呼" },
     { "id": "happy", "source": "raw/happy-jump.webm", "loop": false, "face": "front", "title": "开心跳一下" },
     { "id": "angry", "source": "raw/angry.webm", "loop": false, "face": "front", "title": "生气鼓脸" },
+
+    { "id": "egg", "source": "raw/egg.webm", "loop": false, "face": "front", "title": "发鸡蛋（赛博鸡蛋）" },
+    { "id": "zsign", "source": "raw/zsign.webm", "loop": false, "face": "front", "title": "举 Z 牌" },
+    { "id": "smug", "source": "raw/smug.webm", "loop": false, "face": "front", "title": "战术后仰（开源之光）" },
+    { "id": "doxy", "source": "raw/doxy.webm", "loop": false, "face": "front", "title": "犯困打盹（Zzz）" },
+    { "id": "thunder", "source": "raw/thunder.webm", "loop": false, "face": "front", "title": "雷霆思考（想了十分钟）" },
+
     { "id": "sleep-in", "source": "raw/sleep-transition.webm", "loop": false, "face": "front", "title": "入睡：打哈欠→眼罩滑落→躺下" },
 
     { "id": "to-right", "source": "raw/walk-turn.webm", "range": [0, 53], "loop": false,
