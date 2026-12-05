@@ -1,0 +1,45 @@
+{
+  "name": "glm-pet",
+  "version": "0.2.0",
+  "description": "GLM desktop pet for ZCode: a side-panel companion that reacts to your sessions, with an entry in the primary navigation and a status chip next to the composer.",
+  "description_i18n": {
+    "zh-CN": "GLM 桌宠：住在 ZCode 侧栏的小狐狸。会跟着会话状态切换动作和表情，左侧导航有入口，输入框旁有状态芯片。",
+    "en": "GLM desktop pet: a side-panel companion that reacts to session activity, with an entry in the primary navigation and a status chip next to the composer."
+  },
+  "author": {
+    "name": "GLM Pet contributors"
+  },
+  "license": "MIT",
+  "keywords": ["pet", "desktop-pet", "companion", "glm", "status"],
+  "extension": {
+    "engines": {
+      "zcode": "^1.4.0"
+    },
+    "main": "extension/index.mjs",
+    "activationEvents": ["onAvailable"],
+    "grants": ["sessions.read"],
+    "contributes": {
+      "commands": [
+        { "id": "open", "title": { "zh-CN": "打开桌宠面板", "en-US": "Open pet panel" } },
+        { "id": "poke", "title": { "zh-CN": "戳一戳桌宠", "en-US": "Poke the pet" } },
+        { "id": "sleep", "title": { "zh-CN": "让桌宠睡觉", "en-US": "Tell the pet to sleep" } },
+        { "id": "wake", "title": { "zh-CN": "叫醒桌宠", "en-US": "Wake the pet up" } },
+        { "id": "connect", "title": { "zh-CN": "连接会话状态（需要授权）", "en-US": "Connect session status (needs permission)" } }
+      ],
+      "views": [
+        { "id": "panel", "title": { "zh-CN": "GLM 桌宠", "en-US": "GLM Pet" }, "icon": "bot", "scope": "app" }
+      ]
+    }
+  },
+  "slots": {
+    "nav.primary": [
+      { "id": "nav", "target": { "view": "panel" }, "title": { "zh-CN": "GLM 桌宠", "en-US": "GLM Pet" }, "icon": "bot", "order": -30 }
+    ],
+    "composer.status": [
+      { "id": "status", "target": { "command": "open" }, "title": { "zh-CN": "GLM 桌宠", "en-US": "GLM Pet" }, "icon": "sparkles" }
+    ],
+    "sidePane.launcher": [
+      { "id": "launcher", "target": { "view": "panel" }, "title": { "zh-CN": "GLM 桌宠", "en-US": "GLM Pet" }, "icon": "bot" }
+    ]
+  }
+}

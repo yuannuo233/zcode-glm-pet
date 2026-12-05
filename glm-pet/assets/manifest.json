@@ -1,0 +1,321 @@
+{
+  "version": 2,
+  "fps": 24.0,
+  "charHeight": 440,
+  "clips": {
+    "idle": {
+      "file": "idle.webm",
+      "width": 482,
+      "height": 476,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": true,
+      "anchor": [
+        202.0,
+        458.4
+      ],
+      "bytes": 1421203,
+      "firstBox": [
+        33,
+        19,
+        446,
+        458
+      ],
+      "lastBox": [
+        33,
+        18,
+        446,
+        458
+      ],
+      "title": "待机",
+      "face": "front"
+    },
+    "wave": {
+      "file": "wave.webm",
+      "width": 496,
+      "height": 494,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        204.3,
+        475.1
+      ],
+      "bytes": 1232297,
+      "firstBox": [
+        36,
+        36,
+        447,
+        475
+      ],
+      "lastBox": [
+        33,
+        37,
+        448,
+        475
+      ],
+      "title": "挥手打招呼"
+    },
+    "happy": {
+      "file": "happy.webm",
+      "width": 534,
+      "height": 514,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        228.1,
+        489.5
+      ],
+      "bytes": 1320476,
+      "firstBox": [
+        60,
+        50,
+        471,
+        490
+      ],
+      "lastBox": [
+        60,
+        50,
+        471,
+        489
+      ],
+      "title": "开心跳一下"
+    },
+    "angry": {
+      "file": "angry.webm",
+      "width": 532,
+      "height": 476,
+      "fps": 24.0,
+      "frames": 124,
+      "loop": false,
+      "anchor": [
+        227.4,
+        456.9
+      ],
+      "bytes": 1240454,
+      "firstBox": [
+        59,
+        18,
+        470,
+        457
+      ],
+      "lastBox": [
+        60,
+        18,
+        487,
+        457
+      ],
+      "title": "生气鼓脸"
+    },
+    "sleep-in": {
+      "file": "sleep-in.webm",
+      "width": 692,
+      "height": 496,
+      "fps": 24.0,
+      "frames": 243,
+      "loop": false,
+      "anchor": [
+        403.6,
+        463.1
+      ],
+      "bytes": 2083841,
+      "firstBox": [
+        235,
+        23,
+        650,
+        463
+      ],
+      "lastBox": [
+        36,
+        192,
+        637,
+        477
+      ],
+      "title": "入睡：打哈欠→眼罩滑落→躺下",
+      "pan": {
+        "from": 0,
+        "to": 1,
+        "start": 0.3,
+        "end": 0.55
+      }
+    },
+    "to-right": {
+      "file": "to-right.webm",
+      "width": 626,
+      "height": 504,
+      "fps": 24.0,
+      "frames": 54,
+      "loop": false,
+      "anchor": [
+        312.4,
+        480.2
+      ],
+      "bytes": 687520,
+      "firstBox": [
+        169,
+        36,
+        585,
+        476
+      ],
+      "lastBox": [
+        48,
+        23,
+        446,
+        481
+      ],
+      "title": "转身向右",
+      "face": "right"
+    },
+    "walk": {
+      "file": "walk.webm",
+      "width": 464,
+      "height": 482,
+      "fps": 24.0,
+      "frames": 44,
+      "loop": true,
+      "anchor": [
+        279.0,
+        461.2
+      ],
+      "bytes": 562401,
+      "firstBox": [
+        51,
+        25,
+        441,
+        464
+      ],
+      "lastBox": [
+        55,
+        26,
+        443,
+        464
+      ],
+      "title": "走路",
+      "face": "right"
+    },
+    "to-front": {
+      "width": 626,
+      "height": 504,
+      "fps": 24.0,
+      "anchor": [
+        312.4,
+        480.2
+      ],
+      "file": "to-front.webm",
+      "frames": 54,
+      "loop": false,
+      "bytes": 657181,
+      "firstBox": [
+        48,
+        23,
+        446,
+        481
+      ],
+      "lastBox": [
+        169,
+        36,
+        585,
+        476
+      ],
+      "title": "转回正面",
+      "face": "front"
+    },
+    "run": {
+      "file": "run.webm",
+      "width": 430,
+      "height": 488,
+      "fps": 24.0,
+      "frames": 33,
+      "loop": true,
+      "anchor": [
+        247.5,
+        464.9
+      ],
+      "bytes": 511509,
+      "firstBox": [
+        36,
+        26,
+        407,
+        467
+      ],
+      "lastBox": [
+        44,
+        31,
+        409,
+        464
+      ],
+      "title": "奔跑",
+      "face": "right"
+    },
+    "turn": {
+      "file": "turn.webm",
+      "width": 684,
+      "height": 496,
+      "fps": 24.0,
+      "frames": 51,
+      "loop": false,
+      "anchor": [
+        335.4,
+        467.4
+      ],
+      "bytes": 591905,
+      "firstBox": [
+        91,
+        24,
+        448,
+        465
+      ],
+      "lastBox": [
+        219,
+        26,
+        558,
+        468
+      ],
+      "title": "转身（右→左）",
+      "face": "left"
+    },
+    "wake": {
+      "width": 692,
+      "height": 496,
+      "fps": 24.0,
+      "anchor": [
+        403.6,
+        463.1
+      ],
+      "file": "wake.webm",
+      "frames": 122,
+      "loop": false,
+      "bytes": 1212178,
+      "firstBox": [
+        36,
+        192,
+        637,
+        477
+      ],
+      "lastBox": [
+        235,
+        23,
+        650,
+        463
+      ],
+      "title": "睡醒起床（倒放）",
+      "pan": {
+        "from": 1,
+        "to": 0,
+        "start": 0.45,
+        "end": 0.72
+      }
+    }
+  },
+  "posters": {
+    "stand": {
+      "file": "stand.webp",
+      "clip": "idle"
+    },
+    "sleep-hold": {
+      "file": "sleep-hold.webp",
+      "clip": "sleep-in"
+    }
+  }
+}

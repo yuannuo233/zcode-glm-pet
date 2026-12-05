@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 本地密钥与配置（绝不提交）
+.env
+.env.*
+*.local.json
+secrets*
+_密钥*
+
+# 测试与调试的临时产物
+test-output/
+*.log
+
+# 系统杂项
+.DS_Store
+Thumbs.db

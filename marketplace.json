@@ -1,0 +1,18 @@
+{
+  "name": "glm-pet-market",
+  "plugins": [
+    {
+      "name": "glm-pet",
+      "source": "./glm-pet",
+      "version": "0.2.0",
+      "displayName": "GLM 桌宠",
+      "displayName_i18n": { "zh-CN": "GLM 桌宠", "en-US": "GLM Pet" },
+      "description": "A chibi fox-eared companion living in the ZCode side panel: it reacts to session activity with transparent VP9 animations, shows up in the primary navigation and next to the composer.",
+      "description_i18n": {
+        "zh-CN": "住在 ZCode 侧栏的 Q 版狐耳少女桌宠：跟着会话状态切换透明动画，左侧主导航有入口，输入框旁有状态芯片。",
+        "en-US": "A chibi fox-eared companion living in the ZCode side panel: it reacts to session activity with transparent VP9 animations, shows up in the primary navigation and next to the composer."
+      },
+      "category": "utilities"
+    }
+  ]
+}

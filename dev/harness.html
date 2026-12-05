@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>GLM 桌宠 · 开发预览台</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.5 system-ui, "Segoe UI", "Microsoft YaHei", sans-serif; display: flex; height: 100vh; }
+  .left { flex: none; width: var(--panel-w, 380px); border-right: 1px solid rgba(128,128,128,.3); display: flex; flex-direction: column; }
+  .left iframe { flex: 1; border: 0; }
+  .left .bar { padding: 6px 10px; border-bottom: 1px solid rgba(128,128,128,.3); display: flex; gap: 6px; align-items: center; }
+  .main { flex: 1; overflow: auto; padding: 14px 18px; }
+  h1 { font-size: 16px; margin: 0 0 10px; }
+  h2 { font-size: 13px; margin: 18px 0 6px; color: #888; text-transform: uppercase; letter-spacing: .05em; }
+  button { font: inherit; padding: 4px 10px; margin: 2px 4px 2px 0; cursor: pointer; }
+  .slots { font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
+  .log { font-family: Consolas, monospace; font-size: 12px; max-height: 180px; overflow: auto; border: 1px solid rgba(128,128,128,.3); padding: 6px 8px; }
+  .row { margin: 4px 0; }
+  .badge-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3b82f6; }
+</style>
+</head>
+<body>
+  <div class="left" id="panelHost">
+    <div class="bar">
+      宽度：
+      <button data-w="320">320</button><button data-w="380">380</button><button data-w="420">420</button><button data-w="0">自适应</button>
+    </div>
+    <iframe id="panel"></iframe>
+  </div>
+  <div class="main">
+    <h1>GLM 桌宠 · 开发预览台</h1>
+    <p>左边是 <code>glm-pet/views/pet.html</code>（iframe 注入 <code>__PET_DEV_HOST__</code>），它调用的是真实的 <code>extension/pet-core.mjs</code> 状态机。用下面的开关模拟宿主事件，检查：锚点不跳位、交叉淡入、气泡/Zzz 位置、主题、中英文、窄栏溢出。</p>
+
+    <h2>宿主事件</h2>
+    <div class="row">
+      <button id="btnGenStart">生成开始</button>
+      <button id="btnGenEnd">生成结束</button>
+      <button id="btnCtx">推送上下文变化</button>
+    </div>
+    <div class="row">
+      <button id="btnRun">会话运行中</button>
+      <button id="btnAttention">会话等你确认</button>
+      <button id="btnAllIdle">全部空闲</button>
+      <button id="btnGrant">切换授权（当前：<span id="grantState">未授权</span>）</button>
+    </div>
+    <div class="row">
+      <button data-theme="light">浅色主题</button>
+      <button data-theme="dark">深色主题</button>
+      <button id="btnLocale">切换语言（当前：<span id="localeState">zh-CN</span>）</button>
+      <button id="btnReload">重置状态机</button>
+    </div>
+
+    <h2>槽位（左上：nav.primary · 左下：composer.status）</h2>
+    <div class="slots" id="slots"></div>
+
+    <h2>调试日志（io.debugLog）</h2>
+    <div class="log" id="log"></div>
+  </div>
+
+<script type="module">
+  // ---------- 基础设施 ----------
+  const $ = (id) => document.getElementById(id);
+  const log = (msg) => { const el = $("log"); el.append(`[${new Date().toLocaleTimeString()}] ${msg}\n`); el.scrollTop = el.scrollHeight; };
+  const fetchOk = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r; };
+  // readAssetBase64 的 file 相对 assets/ 目录（与 extension/index.mjs 的 join(root,"assets",file) 一致）
+  const fetchBuf = async (file) => new Uint8Array(await (await fetchOk(new URL(`../glm-pet/assets/${file}`, import.meta.url))).arrayBuffer());
+  const toBase64 = (bytes) => {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+
+  // ---------- 模拟宿主 ----------
+  const THEMES = {
+    light: {
+      "--color-background-primary": "#ffffff", "--color-background-secondary": "#f4f4f5",
+      "--color-text-primary": "#1f2329", "--color-text-secondary": "#6b7280",
+      "--color-border-primary": "#e2e2e6", "--font-sans": `system-ui, "Segoe UI", "Microsoft YaHei", sans-serif`,
+    },
+    dark: {
+      "--color-background-primary": "#1e2023", "--color-background-secondary": "#26292e",
+      "--color-text-primary": "#e6e8eb", "--color-text-secondary": "#9aa1ab",
+      "--color-border-primary": "#3a3d42", "--font-sans": `system-ui, "Segoe UI", "Microsoft YaHei", sans-serif`,
+    },
+  };
+  const state = {
+    locale: "zh-CN", granted: false, theme: "light",
+    sessions: new Map(), // id -> status
+    settings: {}, slots: new Map(), // scopeKey -> patch
+    listeners: { generate: [], sessionList: [], workbench: [], context: [], env: [] },
+    commands: new Map(), viewDef: null, opened: [],
+    genTimer: 0, tokens: 0,
+  };
+  const disposable = () => ({ dispose() {} });
+  const subscribe = (key) => (input, cb, onError) => {
+    if (typeof input === "function") [input, cb] = [undefined, input];
+    state.listeners[key].push(cb);
+    return disposable();
+  };
+  const scopeKey = (scope) =>
+    scope === undefined || scope === "app" ? "app"
+      : "sessionId" in scope ? `session:${scope.sessionId}`
+        : `ws:${scope.workspace?.workspacePath ?? "?"}`;
+
+  const ctx = {
+    extension: { id: "glm-pet", version: "0.1.0", path: "dev://", dataPath: "dev://" },
+    log: { info: (m) => log(`info ${m}`), warn: (m) => log(`warn ${m}`), error: (m) => log(`error ${m}`) },
+    commands: { register(id, fn) { state.commands.set(id, fn); return disposable(); } },
+    slots: {
+      update(localId, patch, scope) {
+        const key = `${localId}@${scopeKey(scope)}`;
+        const empty = !patch || Object.keys(patch).length === 0;
+        if (empty || patch.text === null && patch.tooltip === null && patch.badge === null && patch.visible === undefined) state.slots.delete(key);
+        else state.slots.set(key, patch);
+        renderSlots();
+      },
+    },
+    views: {
+      register(viewId, def) { state.viewDef = def; log(`视图已注册：${viewId}`); },
+      open(viewId, scope) { state.opened.push({ viewId, scope }); log(`打开面板：${viewId}`); return Promise.resolve(); },
+    },
+    env: { get: () => Promise.resolve({ locale: state.locale }), onDidChange: subscribe("env") },
+    models: { onDidGenerate: subscribe("generate") },
+    context: {
+      get: ({ sessionId }) => Promise.resolve({
+        model: { providerId: "demo", modelId: "glm-5.4", contextWindow: 200000 },
+        estimatedTokens: state.tokens,
+        categories: [
+          { name: "system", tokens: Math.round(state.tokens * 0.08) },
+          { name: "messages", tokens: Math.round(state.tokens * 0.62) },
+          { name: "tools", tokens: Math.round(state.tokens * 0.3) },
+        ],
+      }),
+      onDidChange: subscribe("context"),
+    },
+    workbench: {
+      visibleSessions: () => Promise.resolve([...state.sessions.keys()].map((sessionId) => ({ sessionId, workspace: { workspacePath: "D:\\demo" }, isDraft: false, focused: sessionId === "s1" }))),
+      onDidChange: subscribe("workbench"),
+    },
+    settings: {
+      get: () => Promise.resolve({ values: { ...state.settings } }),
+      update: (patch) => {
+        Object.assign(state.settings, patch?.values ?? {});
+        for (const k of patch?.clear ?? []) delete state.settings[k];
+        log(`settings.update ${JSON.stringify(patch)}`);
+        return Promise.resolve();
+      },
+    },
+    sessions: {
+      listSessions: () => state.granted
+        ? Promise.resolve({ sessions: [...state.sessions].map(([sessionId, status]) => ({ session: { sessionId }, title: sessionId, status })) })
+        : Promise.reject(Object.assign(new Error("needs consent"), { code: "not-granted" })),
+      onDidChangeList: subscribe("sessionList"),
+    },
+    grants: { request: () => (state.granted ? Promise.resolve({ granted: ["sessions.read"] }) : Promise.reject(Object.assign(new Error("needs consent"), { code: "not-granted" }))) },
+  };
+
+  const emitSessions = () => state.listeners.sessionList.forEach((cb) => cb({
+    kind: "snapshot",
+    rev: Date.now(),
+    sessions: [...state.sessions].map(([sessionId, status]) => ({ session: { sessionId }, title: sessionId, status })),
+  }));
+
+  function renderSlots() {
+    const lines = [];
+    const nav = [...state.slots].filter(([k]) => k.startsWith("nav@"));
+    const chips = [...state.slots].filter(([k]) => k.startsWith("status@"));
+    for (const [k, v] of nav) {
+      lines.push(`nav ${k.slice(4)}：${v.tooltip ?? ""}${v.badge === "dot" ? "  ●dot" : v.badge != null ? `  [${v.badge}]` : ""}`);
+    }
+    for (const [k, v] of chips) lines.push(`chip ${k.slice(7)}：${v.text === null || v.text === undefined ? "(清除)" : v.text}`);
+    $("slots").textContent = lines.join("\n") || "（无）";
+  }
+
+  // ---------- 模拟视图宿主（页面的 __PET_DEV_HOST__） ----------
+  let hostContextListener = null;
+  const devHost = {
+    async call(name, args) {
+      const tool = state.viewDef?.tools?.[name];
+      if (!tool) throw new Error(`unknown tool: ${name}`);
+      const r = await tool.run(args ?? {}, { view: { notify() {}, onDidClose: () => ({ dispose() {} }) } });
+      // 和正式 JSON-RPC 桥保持一致：拆掉 tools/call 的结果包装
+      if (r && typeof r === "object" && Array.isArray(r.content)) {
+        if (r.isError) throw new Error(r.content?.[0]?.text || "tool failed");
+        if (r.structuredContent !== undefined) return r.structuredContent;
+        return JSON.parse(r.content.find((c) => c.type === "text")?.text ?? "null");
+      }
+      return r;
+    },
+    async read(uri) {
+      const res = state.viewDef?.resources?.[uri];
+      if (!res) throw new Error(`unknown resource: ${uri}`);
+      return { uri, mimeType: res.mimeType ?? "text/plain", text: await res.read() };
+    },
+    onHostContext(fn) { hostContextListener = fn; fn(makeHostContext()); },
+    setHostContext(patch) { hostContextListener?.({ ...makeHostContext(), ...patch }); },
+  };
+  const makeHostContext = () => ({ theme: state.theme, locale: state.locale, displayMode: "fullscreen", styles: { variables: THEMES[state.theme] } });
+
+  // ---------- pet-core（真实状态机） ----------
+  let pet = null;
+  async function bootPet() {
+    const { createPet } = await import(new URL("../glm-pet/extension/pet-core.mjs", import.meta.url));
+    pet = createPet(ctx, {
+      readText: async (rel) => await (await fetchOk(new URL(`../glm-pet/${rel}`, import.meta.url))).text(),
+      readAssetBase64: async (file) => toBase64(await fetchBuf(file)),
+      debugLog: (event, data) => log(`${event} ${JSON.stringify(data)}`),
+    });
+    await pet.start();
+    log("pet-core 已启动");
+  }
+
+  // ---------- 面板 iframe ----------
+  async function bootPanel() {
+    const html = await (await fetchOk(new URL("../glm-pet/views/pet.html", import.meta.url))).text();
+    const frame = $("panel");
+    await new Promise((resolve) => { frame.addEventListener("load", resolve, { once: true }); frame.src = "about:blank"; });
+    // 仅开发：整个 ZCode 窗口在后台时浏览器标签是 hidden 的，媒体与轮询都会被浏览器节流。
+    // 给 iframe 文档垫一个恒可见的 hidden/visibilityState，让页面逻辑照常运行，方便无人值守自测。
+    try {
+      const doc = frame.contentDocument;
+      Object.defineProperty(doc, "hidden", { get: () => false, configurable: true });
+      Object.defineProperty(doc, "visibilityState", { get: () => "visible", configurable: true });
+    } catch { /* 老浏览器就算了 */ }
+    frame.contentWindow.__PET_DEV_HOST__ = devHost;
+    frame.contentDocument.open();
+    frame.contentDocument.write(html);
+    frame.contentDocument.close();
+  }
+
+  // ---------- 控件 ----------
+  const emitGen = (phase, tok) => {
+    state.tokens += 3000 + Math.floor(Math.random() * 4000);
+    state.listeners.generate.forEach((cb) => cb({
+      sessionId: "s1", workspace: { workspacePath: "D:\\demo" }, requestId: `r${Date.now()}`,
+      model: { providerId: "demo", modelId: "glm-5.4" }, phase,
+      outputTokensPerSecond: tok ?? 30 + Math.random() * 40,
+      outputTokens: 1200 + Math.floor(Math.random() * 800),
+    }));
+    if (phase === "streaming") state.listeners.context.forEach((cb) => cb({ sessionId: "s1", revision: Date.now() }));
+  };
+  $("btnGenStart").onclick = () => { emitGen("streaming"); clearInterval(state.genTimer); state.genTimer = setInterval(() => emitGen("streaming"), 2500); };
+  $("btnGenEnd").onclick = () => { clearInterval(state.genTimer); emitGen("final"); };
+  $("btnCtx").onclick = () => { state.tokens += 15000; state.listeners.context.forEach((cb) => cb({ sessionId: "s1", revision: Date.now() })); };
+  $("btnRun").onclick = () => { state.sessions.set("s1", "running"); state.sessions.set("s2", "idle"); emitSessions(); };
+  $("btnAttention").onclick = () => { state.sessions.set("s2", "needs_attention"); emitSessions(); };
+  $("btnAllIdle").onclick = () => { state.sessions.set("s1", "idle"); state.sessions.set("s2", "idle"); emitSessions(); };
+  $("btnGrant").onclick = async () => {
+    state.granted = !state.granted;
+    $("grantState").textContent = state.granted ? "已授权" : "未授权";
+    if (state.granted) { state.sessions.set("s1", "idle"); state.sessions.set("s2", "idle"); }
+    else state.sessions.clear();
+    await devHost.call("request_access").catch(() => {});
+  };
+  for (const b of document.querySelectorAll("[data-theme]")) {
+    b.onclick = () => { state.theme = b.dataset.theme; devHost.setHostContext({ theme: state.theme, styles: { variables: THEMES[state.theme] } }); };
+  }
+  $("btnLocale").onclick = () => {
+    state.locale = state.locale === "zh-CN" ? "en" : "zh-CN";
+    $("localeState").textContent = state.locale;
+    state.listeners.env.forEach((cb) => cb({ locale: state.locale }));
+  };
+  $("btnReload").onclick = async () => {
+    state.sessions.clear(); state.tokens = 0;
+    clearInterval(state.genTimer);
+    await pet.dispose();
+    for (const k of [...state.slots.keys()]) state.slots.delete(k);
+    renderSlots();
+    await bootPet();
+  };
+  for (const b of document.querySelectorAll("[data-w]")) {
+    b.onclick = () => { $("panelHost").style.setProperty("--panel-w", b.dataset.w === "0" ? "38vw" : `${b.dataset.w}px`); };
+  }
+  window.addEventListener("beforeunload", () => { clearInterval(state.genTimer); pet?.dispose(); });
+
+  renderSlots();
+  await bootPet();
+  await bootPanel();
+</script>
+</body>
+</html>

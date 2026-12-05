@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>GLM 桌宠</title>
+<style>
+  :root {
+    --text: #1f2329;
+    --muted: #6b7280;
+    --line: rgba(0, 0, 0, 0.12);
+    --surface: rgba(127, 127, 127, 0.08);
+    --bubble: #ffffff;
+    --accent: #5b6ee1;
+    --warn: #d9822b;
+    --sleep: #7c6bd6;
+    --font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  html[data-theme="dark"] {
+    --text: #e6e8eb;
+    --muted: #9aa1ab;
+    --line: rgba(255, 255, 255, 0.12);
+    --surface: rgba(255, 255, 255, 0.06);
+    --bubble: #26292e;
+    --accent: #8a9bf0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body {
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { display: flex; flex-direction: column; min-height: 100vh; padding: 0 12px 12px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- 舞台：固定机位，角色由页面 推动 左右走动 ---------- */
+  .stage-wrap { position: relative; height: clamp(200px, 68vw, 320px); overflow: hidden; cursor: pointer; user-select: none; }
+  .stage { position: absolute; left: 0; top: 0; }
+  .layer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; transition: opacity 0.26s ease; pointer-events: none;
+  }
+  .layer.on { opacity: 1; }
+  .bubble {
+    position: absolute; left: 0; bottom: 0; z-index: 3; max-width: 78%;
+    padding: 5px 11px; border-radius: 14px;
+    background: var(--bubble); border: 1px solid var(--line);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
+    font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transform: translateX(-50%); transition: opacity 0.2s ease;
+  }
+  .bubble.pop { animation: bubble-in 0.22s ease-out; }
+  @keyframes bubble-in { from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.92); } }
+  .zzz { position: absolute; left: 0; top: 0; z-index: 2; display: flex; gap: 1px; color: var(--sleep); font-weight: 700; pointer-events: none; }
+  .zzz span { opacity: 0; animation: z-float 2.4s ease-in-out infinite; }
+  .zzz span:nth-child(1) { font-size: 12px; }
+  .zzz span:nth-child(2) { font-size: 15px; animation-delay: 0.4s; }
+  .zzz span:nth-child(3) { font-size: 19px; animation-delay: 0.8s; }
+  @keyframes z-float {
+    0% { opacity: 0; transform: translate(0, 6px); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(8px, -18px); }
+  }
+  .notice { position: absolute; inset: auto 0 12px; z-index: 4; padding: 8px 10px; text-align: center; color: var(--muted); font-size: 12px; }
+
+  /* ---------- 状态栏 ---------- */
+  .card { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.working { background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+  .dot.waiting { background: var(--warn); animation: pulse 0.9s ease-in-out infinite; }
+  .dot.asleep { background: var(--sleep); }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .state { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .speed { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ctx { margin-top: 9px; }
+  .bar { display: flex; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease; }
+  .ctx-line { margin-top: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: 11.5px; }
+  .cats b { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; font-weight: 400; }
+  .sessions { margin-top: 6px; color: var(--muted); font-size: 12px; }
+
+  /* ---------- 操作 ---------- */
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .actions button {
+    padding: 7px 6px; border: 1px solid var(--line); border-radius: 10px;
+    background: transparent; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .actions button:hover { background: var(--surface); }
+  .actions button:active { transform: scale(0.97); }
+  .actions button.connect { grid-column: 1 / -1; border-style: dashed; color: var(--accent); }
+  .prefs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .prefs label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .prefs select {
+    padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px;
+    background: transparent; color: var(--text); font: inherit;
+  }
+  .foot { margin-top: 10px; color: var(--muted); font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="stage-wrap" id="stageWrap">
+    <div class="stage" id="stage">
+      <img class="layer" id="posterA" alt="" draggable="false">
+      <video class="layer" id="videoA" muted playsinline disablepictureinpicture tabindex="-1"></video>
+      <img class="layer" id="posterB" alt="" draggable="false">
+      <video class="layer" id="videoB" muted playsinline disablepictureinpicture tabindex="-1"></video>
+    </div>
+    <div class="bubble" id="bubble" hidden></div>
+    <div class="zzz" id="zzz" hidden aria-hidden="true"><span>Z</span><span>z</span><span>z</span></div>
+    <div class="notice" id="notice" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <span class="dot" id="dot"></span>
+      <span class="state" id="stateLabel"></span>
+      <span class="speed" id="speed"></span>
+    </div>
+    <div class="ctx" id="ctx" hidden>
+      <div class="bar"><i id="ctxBar" style="width:0"></i></div>
+      <div class="ctx-line" id="ctxText"></div>
+      <div class="cats" id="cats"></div>
+    </div>
+    <div class="sessions" id="sessions" hidden></div>
+  </section>
+
+  <section class="actions" id="actions">
+    <button type="button" data-kind="poke"></button>
+    <button type="button" data-kind="wave"></button>
+    <button type="button" data-kind="happy"></button>
+    <button type="button" data-kind="angry"></button>
+    <button type="button" data-loco="walk"></button>
+    <button type="button" data-loco="run"></button>
+    <button type="button" data-loco="turn"></button>
+    <button type="button" id="btnSleep"></button>
+    <button type="button" class="connect" id="btnConnect" hidden></button>
+  </section>
+
+  <section class="prefs">
+    <label><span id="lblSleep"></span>
+      <select id="autoSleep">
+        <option value="1"></option><option value="5"></option><option value="15"></option>
+        <option value="30"></option><option value="60"></option><option value="0"></option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="bubbles"><span id="lblBubbles"></span></label>
+  </section>
+
+  <footer class="foot" id="foot"></footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const I18N = {
+    "zh-CN": {
+      loading: "正在把小狐狸叫起来…",
+      offline: "这个页面要在 ZCode 的「GLM 桌宠」面板里打开。",
+      failed: "动画加载失败",
+      state: { idle: "待命中", working: "干活中", waiting: "等你确认", asleep: "睡着了" },
+      speed: "{n} tok/s",
+      ctx: "上下文 {pct}%",
+      ctxFull: "{used} / {total}",
+      running: "{n} 个会话运行中",
+      needs: "{n} 个等你确认",
+      poke: "戳一戳", wave: "打招呼", happy: "开心一下", angry: "生气", sleep: "睡觉", wake: "起床",
+      walk: "散步", run: "奔跑", turn: "转身",
+      pokeHint: "点一下小狐狸试试",
+      connect: "连接会话状态（需要授权）",
+      connected: "已连接会话状态",
+      autoSleep: "闲置后自动入睡",
+      minutes: { 1: "1 分钟", 5: "5 分钟", 15: "15 分钟", 30: "30 分钟", 60: "1 小时", 0: "不自动" },
+      bubbles: "显示台词气泡",
+      turns: "完成 {n} 轮", tokens: "生成 {t} tokens", reactions: "互动 {n} 次",
+    },
+    en: {
+      loading: "Waking the fox up…",
+      offline: "Open this page from the “GLM Pet” panel in ZCode.",
+      failed: "Failed to load animation",
+      state: { idle: "Ready", working: "Working", waiting: "Needs you", asleep: "Asleep" },
+      speed: "{n} tok/s",
+      ctx: "Context {pct}%",
+      ctxFull: "{used} / {total}",
+      running: "{n} session(s) running",
+      needs: "{n} waiting for you",
+      poke: "Poke", wave: "Wave", happy: "Cheer", angry: "Grump", sleep: "Sleep", wake: "Wake up",
+      walk: "Walk", run: "Run", turn: "Turn",
+      pokeHint: "Click the fox",
+      connect: "Connect session status (permission needed)",
+      connected: "Session status connected",
+      autoSleep: "Fall asleep after",
+      minutes: { 1: "1 min", 5: "5 min", 15: "15 min", 30: "30 min", 60: "1 hour", 0: "never" },
+      bubbles: "Show speech bubbles",
+      turns: "{n} turn(s) done", tokens: "{t} tokens generated", reactions: "{n} interactions",
+    },
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const wrap = $("stageWrap"), stage = $("stage"), bubble = $("bubble"), zzz = $("zzz"), notice = $("notice");
+  const layers = [{ video: $("videoA"), poster: $("posterA") }, { video: $("videoB"), poster: $("posterB") }];
+
+  let transport = null;
+  let locale = navigator.language && navigator.language.toLowerCase().startsWith("en") ? "en" : "zh-CN";
+  let manifest = null;
+  let state = null;          // 扩展的最新快照
+  let hostContext = {};
+  let front = 0;             // 当前可见的图层下标；另一层用来准备下一个片段
+  let current = null;        // { id, at, clip, after, mirrored }；id 为 null 表示显示的是海报
+  let pending = null;        // { id, at }：视频已经播完、扩展那边还没来得及更新的一次性动作
+  let switching = 0;         // 每次切换自增，用来丢弃过期的异步结果
+  let failures = 0;
+  let swapTimer = 0;
+  let swappingFrom = null;
+  let inflight = null;       // { id, at }：正在载入的片段，轮询的重复触发会被它挡掉
+  let moveRaf = 0;
+  const blobCache = new Map(); // 资源 URI -> 对象 URL
+
+  // 小狐狸在舞台上的位置（锚点的屏幕 x）与朝向：表情/睡觉时钉住不动，散步时由 wander 推着走
+  const pet = { x: null, facing: 1 };
+  const ctrl = {
+    mode: "stand",      // stand | moving | turning
+    timer: 0,
+    target: 0,
+    speed: 0,
+    run: false,
+  };
+
+  const T = () => I18N[locale] ?? I18N["zh-CN"];
+  const fmt = (tpl, map) => tpl.replace(/\{(\w+)\}/g, (_, k) => String(map[k] ?? ""));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  function fmtCount(n) {
+    if (n == null) return "—";
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+    if (n >= 1e4) return (n / 1e3).toFixed(1) + "k";
+    return String(Math.round(n));
+  }
+
+  // ---------- 与扩展通信 ----------
+  // 正式环境走 MCP Apps 的 postMessage 桥；开发预览台（dev/harness.html）会注入 window.__PET_DEV_HOST__。
+  function createBridge() {
+    const waiting = new Map();
+    let nextId = 1;
+    const send = (msg) => window.parent.postMessage(msg, "*");
+    window.addEventListener("message", (ev) => {
+      const m = ev.data;
+      if (!m || m.jsonrpc !== "2.0") return;
+      if (m.id != null && waiting.has(m.id)) {
+        const p = waiting.get(m.id);
+        waiting.delete(m.id);
+        if (m.error) p.reject(new Error(m.error?.message || "bridge error"));
+        else p.resolve(m.result);
+      } else if (typeof m.method === "string") {
+        if (m.method === "ui/notifications/host-context-changed") { Object.assign(hostContext, m.params || {}); applyTheme(); }
+        else if (m.method === "notifications/resources/updated" && m.params?.uri === "pet://state") void tick();
+        else if (m.method === "ping" && m.id != null) send({ jsonrpc: "2.0", id: m.id, result: {} });
+      }
+    });
+    const request = (method, params, timeout) => new Promise((resolve, reject) => {
+      const id = nextId++;
+      const timer = setTimeout(() => { waiting.delete(id); reject(new Error(`${method} timed out`)); }, timeout);
+      waiting.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
+      send({ jsonrpc: "2.0", id, method, params });
+    });
+    const unwrap = (r) => {
+      if (r && typeof r.structuredContent === "object") return r.structuredContent;
+      const text = r?.content?.find((c) => c.type === "text")?.text;
+      try { return JSON.parse(text); } catch { return text; }
+    };
+    return {
+      async init() {
+        const result = await request("ui/initialize", {
+          appInfo: { name: "glm-pet", version: "1.0.0" }, appCapabilities: {}, protocolVersion: "2026-01-26",
+        }, 1500);
+        hostContext = result?.hostContext || {};
+        send({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
+        request("resources/subscribe", { uri: "pet://state" }, 1500).catch(() => {});
+        return true;
+      },
+      async call(name, args) {
+        const r = await request("tools/call", { name, arguments: args || {} }, 15000);
+        if (r?.isError) throw new Error(r.content?.[0]?.text || "tool failed");
+        return unwrap(r);
+      },
+      async read(uri) {
+        const r = await request("resources/read", { uri }, 60000);
+        return r?.contents?.[0];
+      },
+    };
+  }
+
+  async function pickTransport() {
+    if (window.__PET_DEV_HOST__) return window.__PET_DEV_HOST__;
+    const bridge = createBridge();
+    try { return (await bridge.init()) ? bridge : null; } catch { return null; }
+  }
+
+  async function objectUrl(uri) {
+    if (!blobCache.has(uri)) {
+      blobCache.set(uri, (async () => {
+        const res = await transport.read(uri);
+        if (!res?.text) throw new Error(`empty resource: ${uri}`);
+        const bin = atob(res.text);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return URL.createObjectURL(new Blob([bytes], { type: res.mimeType || "application/octet-stream" }));
+      })().catch((e) => { blobCache.delete(uri); throw e; }));
+    }
+    return blobCache.get(uri);
+  }
+
+  // ---------- 图层切换：新片段盖在上层淡入，旧片段等淡入结束再撤 ----------
+  function finishSwap() {
+    if (!swapTimer) return;
+    clearTimeout(swapTimer);
+    swapTimer = 0;
+    const from = swappingFrom;
+    swappingFrom = null;
+    if (from) {
+      from.video.classList.remove("on");
+      from.poster.classList.remove("on");
+      from.video.pause();
+    }
+  }
+
+  function swapIn(el) {
+    finishSwap();
+    const from = layers[front];
+    el.style.zIndex = 2;
+    el.classList.add("on");
+    swappingFrom = from;
+    front = 1 - front;
+    swapTimer = setTimeout(() => {
+      const prev = swappingFrom;
+      swappingFrom = null;
+      swapTimer = 0;
+      el.style.zIndex = "";
+      if (prev) {
+        prev.video.classList.remove("on");
+        prev.poster.classList.remove("on");
+        prev.video.pause();
+      }
+    }, 280);
+  }
+
+  // ---------- 舞台布局：所有片段共用同一锚点，机位固定 ----------
+  function metrics() {
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    return { W, H, scale: (H * 0.72) / (manifest?.charHeight || 440), anchorY: H - H * 0.03 };
+  }
+
+  /** 摆好当前片段：锚点钉在 pet.x，镜像片段用画布右侧的锚点。气泡贴头顶，Zzz 贴头侧。 */
+  function place() {
+    const clip = current?.clip;
+    if (!clip || pet.x == null) return;
+    const m = metrics();
+    stage.style.width = clip.width * m.scale + "px";
+    stage.style.height = clip.height * m.scale + "px";
+    const ax = current.mirrored ? clip.width - clip.anchor[0] : clip.anchor[0];
+    const left = pet.x - ax * m.scale;
+    const top = m.anchorY - clip.anchor[1] * m.scale;
+    stage.style.transform = `translate(${left}px, ${top}px)`;
+    const head = clip.firstBox || [0, 0, clip.width, clip.height];
+    bubble.style.left = clamp(pet.x, 60, m.W - 60) + "px";
+    bubble.style.bottom = m.H - (top + head[1] * m.scale) + 8 + "px";
+    zzz.style.transform = `translate(${left + (head[0] + (head[2] - head[0]) * 0.14) * m.scale}px, ${top + head[1] * m.scale - 26}px)`;
+  }
+
+  function ready(v) {
+    if (v.readyState >= 2) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => { v.removeEventListener("loadeddata", done); clearTimeout(timer); resolve(); };
+      const timer = setTimeout(done, 4000);
+      v.addEventListener("loadeddata", done);
+    });
+  }
+
+  async function showClip(id, at, after) {
+    const clip = manifest?.clips?.[id];
+    if (!clip) return;
+    if (inflight && inflight.id === id && inflight.at === at) return;
+    const token = ++switching;
+    inflight = { id, at };
+    const back = layers[1 - front];
+    const v = back.video;
+    // 朝向：face=right 的片段朝右播；她面朝左时镜像播放（转身片段 face=left 同理）
+    const mirrored = (clip.face === "right" && pet.facing === -1) || (clip.face === "left" && pet.facing === 1);
+    try {
+      const url = await objectUrl(`pet://clip/${id}`);
+      if (token !== switching) return; // 已经切到别的片段了
+      finishSwap();
+      v.pause();
+      v.loop = !!clip.loop;
+      v.style.transform = mirrored ? "scaleX(-1)" : "";
+      if (v.dataset.src !== url) { v.dataset.src = url; v.src = url; v.load(); }
+      await ready(v);
+      if (token !== switching) return;
+      const duration = v.duration || clip.frames / clip.fps;
+      const elapsed = (Date.now() - at) / 1000;
+      const offset = clip.loop ? elapsed % duration : clamp(elapsed, 0, Math.max(duration - 0.06, 0));
+      if (offset > 0.04) v.currentTime = offset;
+      await v.play().catch(() => {});
+      if (token !== switching) return;
+      hideNotice();
+      swapIn(v);
+      current = { id, at, clip, after, mirrored };
+      zzz.hidden = true;
+      place();
+      if (v.paused) void v.play().catch(() => {}); // 自动播放被拦时先兜住，等用户点击舞台再救活
+    } catch (e) {
+      showNotice(`${T().failed}：${e.message}`);
+    } finally {
+      if (inflight && inflight.id === id && inflight.at === at) inflight = null;
+    }
+  }
+
+  async function showHold(name) {
+    const poster = manifest?.posters?.[name];
+    const clip = poster && manifest.clips[poster.clip];
+    if (!clip) return;
+    if (current?.id === null && current.clip === clip && current.hold === name && !swapTimer) return; // 已经是这张海报
+    const token = ++switching;
+    let url;
+    try { url = await objectUrl(`pet://poster/${name}`); } catch (e) { showNotice(`${T().failed}：${e.message}`); return; }
+    if (token !== switching) return;
+    finishSwap();
+    const back = layers[1 - front];
+    back.poster.style.transform = "";
+    back.poster.src = url;
+    await back.poster.decode().catch(() => {});
+    if (token !== switching) return;
+    hideNotice();
+    swapIn(back.poster);
+    current = { id: null, hold: name, clip, mirrored: false };
+    place();
+  }
+
+  // 一次性动作播完的接续：优先扩展指定的 after，其次排队中的转身/出发，
+  // 都没有就重新套用当前状态（等确认时继续挥手；睡着后落到保持姿势）
+  for (const { video } of layers) {
+    video.addEventListener("ended", () => {
+      if (layers[front].video !== video || !current || current.clip.loop) return;
+      pending = { id: current.id, at: current.at };
+      if (current.after) { void showClip(current.after, Date.now(), null); return; }
+      if (ctrl.mode === "turning") { ctrl.mode = "stand"; void startMove(); return; }
+      if (state && !state.asleep && state.mode === "waiting" && current.id === "wave") {
+        void showClip("wave", Date.now(), null); // 等确认：一直挥手
+        return;
+      }
+      void applyState(state);
+    });
+  }
+
+  // ---------- 散步：表情时钉住不动，空闲时自己左右走动，换方向先转身 ----------
+  function busyAction() {
+    // 扩展的一次性动作（打招呼/开心/生气/入睡/起床）或等确认的挥手期间，不自主走动
+    return !state || state.asleep || !!state.clipEndsAt || state.mode === "waiting";
+  }
+
+  function bounds() {
+    const W = wrap.clientWidth;
+    return { lo: W * 0.16, hi: W * 0.84 };
+  }
+
+  function scheduleWander(minMs, maxMs) {
+    clearTimeout(ctrl.timer);
+    const delay = minMs + Math.random() * (maxMs - minMs);
+    ctrl.timer = setTimeout(() => { ctrl.timer = 0; wander(ctrl.run && Math.random() < 0.5); }, delay);
+  }
+
+  function wander(run) {
+    if (busyAction()) return;
+    const b = bounds();
+    let tx;
+    do { tx = b.lo + Math.random() * (b.hi - b.lo); } while (Math.abs(tx - pet.x) < wrap.clientWidth * 0.18);
+    startMove(tx, run);
+  }
+
+  function startMove(tx, run) {
+    if (busyAction()) return;
+    if (tx != null) ctrl.target = clamp(tx, bounds().lo, bounds().hi);
+    ctrl.run = !!run;
+    ctrl.speed = (ctrl.run ? 0.5 : 0.2) * wrap.clientWidth;
+    const dir = ctrl.target >= pet.x ? 1 : -1;
+    if (pet.facing !== dir) {
+      // 换方向：先原地转身（转身片段默认转到朝左，镜像后转到朝右），转完接着走
+      ctrl.mode = "turning";
+      pet.facing = dir;
+      void showClip("turn", Date.now(), null);
+      return;
+    }
+    ctrl.mode = "moving";
+    void showClip(ctrl.run ? "run" : "walk", Date.now(), null);
+    if (!moveRaf) moveRaf = requestAnimationFrame(moveLoop);
+  }
+
+  function moveLoop() {
+    moveRaf = 0;
+    if (ctrl.mode !== "moving") return;
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - (moveLoop.last || now)) / 1000);
+    moveLoop.last = now;
+    const step = ctrl.speed * dt;
+    if (pet.x < ctrl.target) pet.x = Math.min(ctrl.target, pet.x + step);
+    else pet.x = Math.max(ctrl.target, pet.x - step);
+    place();
+    if (pet.x === ctrl.target) {
+      ctrl.mode = "stand";
+      moveLoop.last = 0;
+      if (!busyAction()) {
+        void showClip("idle", Date.now(), null);
+        scheduleWander(3500, 12000);
+      }
+      return;
+    }
+    moveRaf = requestAnimationFrame(moveLoop);
+  }
+
+  function stopMoving(showIdle) {
+    clearTimeout(ctrl.timer);
+    ctrl.timer = 0;
+    ctrl.mode = "stand";
+    moveLoop.last = 0;
+    if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+    if (showIdle && !busyAction() && current?.id !== "idle") void showClip("idle", Date.now(), null);
+  }
+
+  // ---------- 状态渲染 ----------
+  function applyState(s) {
+    if (!s) return;
+    failures = 0;
+    locale = s.locale || locale;
+    manifest = s.manifest || manifest;
+    const prev = state;
+    state = s;
+    if (pet.x == null) pet.x = wrap.clientWidth / 2;
+
+    const clip = manifest?.clips?.[s.clip];
+    const oneShot = !!s.clipEndsAt;
+    const same = current && s.clip === current.id && (!!clip?.loop || s.clipAt === current.at);
+    const doneEarly = pending && s.clip === pending.id && s.clipAt === pending.at;
+    if (pending && s.clip !== pending.id) pending = null;
+
+    if (s.asleep) {
+      stopMoving(false);
+      if (!same && !doneEarly) {
+        if (clip) void showClip(s.clip, s.clipAt, s.after);
+        else void showHold("sleep-hold");
+      }
+    } else if (oneShot) {
+      // 扩展的动作（打招呼/开心/生气/入睡/起床）：停在原地播
+      stopMoving(false);
+      if (!same && !doneEarly && clip) void showClip(s.clip, s.clipAt, s.after);
+    } else if (s.mode === "waiting") {
+      // 等确认：停下，反复挥手引起注意
+      stopMoving(false);
+      if (current?.id !== "wave") void showClip("wave", Date.now(), null);
+    } else {
+      // 空闲/干活：交给散步控制器（干活时更爱跑）
+      if (ctrl.mode === "stand" && !ctrl.timer && (!current || current.id !== "idle")) {
+        void showClip("idle", Date.now(), null);
+      }
+      if (prev && prev.mode !== s.mode) scheduleWander(1200, 5000);
+      else if (!ctrl.timer && ctrl.mode === "stand" && !document.hidden) scheduleWander(2000, 8000);
+    }
+    zzz.hidden = !(s.asleep && !s.clip);
+    renderStatus(s);
+    renderBubble(s);
+    renderPrefs(s);
+    applyStaticText();
+  }
+
+  function renderStatus(s) {
+    const petState = s.asleep ? "asleep" : s.mode;
+    $("dot").className = "dot " + (petState === "idle" ? "" : petState);
+    $("stateLabel").textContent = T().state[petState] ?? petState;
+    $("speed").textContent = s.speed != null ? fmt(T().speed, { n: s.speed }) : "";
+    const c = s.context;
+    $("ctx").hidden = !(c && c.total && c.used != null);
+    if (!$("ctx").hidden) {
+      const pct = clamp(c.used / c.total, 0, 1);
+      $("ctxBar").style.width = (pct * 100).toFixed(1) + "%";
+      $("ctxBar").style.background = pct > 0.9 ? "var(--warn)" : "var(--accent)";
+      $("ctxText").textContent = `${fmt(T().ctx, { pct: Math.round(pct * 100) })} · ${fmt(T().ctxFull, { used: fmtCount(c.used), total: fmtCount(c.total) })}`;
+      const total = c.categories.reduce((sum, x) => sum + x.tokens, 0) || 1;
+      $("cats").innerHTML = c.categories
+        .map((x, i) => `<span><b style="background:hsl(${(i * 57 + 210) % 360} 60% 55%)"></b>${escapeHtml(x.name)} ${Math.round((x.tokens / total) * 100)}%</span>`)
+        .join("");
+    }
+    const running = s.sessions.filter((x) => x.status === "running").length;
+    const waiting = s.sessions.filter((x) => x.status === "needs_attention").length;
+    $("sessions").hidden = !running && !waiting;
+    $("sessions").textContent = [running && fmt(T().running, { n: running }), waiting && fmt(T().needs, { n: waiting })].filter(Boolean).join(" · ");
+    $("foot").textContent = [
+      fmt(T().turns, { n: s.stats.turnsDone }), fmt(T().tokens, { t: fmtCount(s.stats.tokens) }), fmt(T().reactions, { n: s.stats.reactions }),
+    ].join(" · ");
+    $("btnSleep").textContent = s.asleep ? T().wake : T().sleep;
+    $("btnSleep").dataset.kind = s.asleep ? "wake" : "sleep";
+  }
+
+  function renderBubble(s) {
+    const b = s.bubble;
+    if (!b || Date.now() - b.at >= b.ttl) { bubble.hidden = true; return; }
+    if (bubble.dataset.at !== String(b.at)) {
+      bubble.textContent = b.text;
+      bubble.dataset.at = String(b.at);
+      bubble.classList.remove("pop");
+      void bubble.offsetWidth; // 重新触发入场动画
+      bubble.classList.add("pop");
+    }
+    bubble.hidden = false;
+  }
+
+  function renderPrefs(s) {
+    const sel = $("autoSleep");
+    if (document.activeElement !== sel) sel.value = String(s.prefs.autoSleepMinutes);
+    $("bubbles").checked = !!s.prefs.bubbles;
+    $("btnConnect").hidden = s.granted !== false;
+  }
+
+  function applyStaticText() {
+    const t = T();
+    document.documentElement.lang = locale;
+    for (const b of $("actions").querySelectorAll("button[data-kind]")) {
+      if (b.id !== "btnSleep") b.textContent = t[b.dataset.kind] ?? b.dataset.kind; // 睡觉/起床共用一个按钮，文案随状态变
+    }
+    for (const b of $("actions").querySelectorAll("button[data-loco]")) b.textContent = t[b.dataset.loco] ?? b.dataset.loco;
+    $("lblSleep").textContent = t.autoSleep;
+    for (const o of $("autoSleep").options) o.textContent = t.minutes[o.value] ?? o.value;
+    $("lblBubbles").textContent = t.bubbles;
+    wrap.title = t.pokeHint;
+  }
+
+  function showNotice(text) { notice.textContent = text; notice.hidden = false; }
+  function hideNotice() { notice.hidden = true; }
+
+  // ---------- 主题：ZCode 会把根元素上的 --color-* 变量和 theme 一起放进 hostContext
+  // （主题切换时通过 ui/notifications/host-context-changed 再推一次）。沙箱 iframe 是
+  // 独立文档，读不到宿主的样式表，所以只能从这里拿。
+  function luminance(color) {
+    if (typeof color !== "string") return null;
+    const c = color.trim();
+    let r, g, b;
+    const hex = /^#([0-9a-f]{6})$/i.exec(c) || /^#([0-9a-f]{3})$/i.exec(c);
+    if (hex) {
+      let h = hex[1];
+      if (h.length === 3) h = [...h].map((x) => x + x).join("");
+      r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+    } else {
+      const rgb = /^rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(c);
+      if (!rgb) return null; // oklch / color-mix 之类解析不了就不猜
+      r = Number(rgb[1]); g = Number(rgb[2]); b = Number(rgb[3]);
+    }
+    if ([r, g, b].some((x) => !Number.isFinite(x))) return null;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  }
+  function applyTheme() {
+    const vars = hostContext?.styles?.variables ?? {};
+    // 主题标记：优先宿主明说的，其次按宿主背景亮度猜（解析不了就不猜，跟随系统）
+    let theme = hostContext?.theme;
+    if (theme !== "light" && theme !== "dark") {
+      const lum = luminance(vars["--color-background-primary"]);
+      if (lum != null) theme = lum < 0.4 ? "dark" : "light";
+    }
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    // 宿主的设计变量直接沿用，和 ZCode 的观感保持一致
+    const adopt = { "--text": "--color-text-primary", "--muted": "--color-text-secondary", "--line": "--color-border-primary", "--surface": "--color-background-secondary", "--bubble": "--color-background-primary", "--font": "--font-sans" };
+    for (const [mine, hostVar] of Object.entries(adopt)) {
+      const v = typeof vars[hostVar] === "string" ? vars[hostVar].trim() : "";
+      if (v) document.documentElement.style.setProperty(mine, v);
+    }
+  }
+
+  // ---------- 轮询 ----------
+  async function tick() {
+    if (!transport) return;
+    try {
+      applyState(await transport.call("get_state"));
+      // 看门狗：Chromium 里 load() 与 play() 偶有竞态（AbortError），循环片段被意外
+      // 暂停时在这里救活；真正的自动播放策略拦截依旧靠用户点击舞台解除
+      const v = layers[front].video;
+      if (current?.id && manifest?.clips?.[current.id]?.loop && v.paused && v.readyState >= 2) {
+        void v.play().catch(() => {});
+      }
+    } catch (e) {
+      if (++failures >= 5) showNotice(`${T().failed}：${e.message}`);
+    }
+  }
+
+  function react(kind) { return transport?.call("react", { kind }).then(applyState, () => {}); }
+
+  function wire() {
+    wrap.addEventListener("click", () => {
+      // 兜底：个别宿主拦自动播放，用户点一下舞台就把当前片段救活
+      const v = layers[front].video;
+      if (current?.id && v.readyState >= 2 && v.paused) void v.play().catch(() => {});
+      void react("poke");
+    });
+    $("actions").addEventListener("click", (ev) => {
+      const loco = ev.target.closest("button[data-loco]");
+      if (loco) {
+        if (busyAction()) return; // 表情/睡觉期间不接散班的活
+        if (loco.dataset.loco === "turn") {
+          // 原地转身：转到背对当前朝向的另一边
+          stopMoving(false);
+          startMove(pet.x + pet.facing * -1 * 0.001, false); // 目标≈原地，只触发转身
+        } else {
+          wanderNow(loco.dataset.loco === "run");
+        }
+        return;
+      }
+      const btn = ev.target.closest("button[data-kind]");
+      if (btn) void react(btn.dataset.kind);
+    });
+    $("btnConnect").addEventListener("click", () => void transport?.call("request_access").then(applyState, () => {}));
+    $("autoSleep").addEventListener("change", (ev) => void transport?.call("set_prefs", { autoSleepMinutes: Number(ev.target.value) }).then(applyState, () => {}));
+    $("bubbles").addEventListener("change", (ev) => void transport?.call("set_prefs", { bubbles: ev.target.checked }).then(applyState, () => {}));
+    window.addEventListener("resize", () => {
+      const b = bounds();
+      pet.x = clamp(pet.x ?? wrap.clientWidth / 2, b.lo, b.hi);
+      place();
+    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { moveLoop.last = 0; void tick(); } });
+  }
+
+  function wanderNow(run) {
+    stopMoving(false);
+    wander(run);
+  }
+
+  (async () => {
+    wire();
+    applyStaticText();
+    applyTheme();
+    showNotice(T().loading);
+    transport = await pickTransport();
+    if (!transport) { showNotice(T().offline); return; }
+    // 仅开发预览台：模拟宿主可以通过 onHostContext 推送 hostContext（正式环境走
+    // ui/notifications/host-context-changed，两条路最终都进 applyTheme）
+    transport.onHostContext?.((ctx) => { hostContext = ctx || {}; applyTheme(); });
+    await tick();
+    setInterval(() => { if (!document.hidden) void tick(); }, 700);
+  })();
+})();
+</script>
+</body>
+</html>

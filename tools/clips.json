@@ -1,0 +1,28 @@
+{
+  "_comment": "素材清单：source 相对仓库根目录。reference 是其它片段对齐时参照的片段；正面片段用首帧脚底中心做锚点，侧面/转身片段（anchorX=hips）用胯部重心、脚底做纵向。charHeight 是参考角色在输出视频里的像素高度。range=[起始帧,结束帧]（含两端）用于截取片段，step 是抽帧步长，loopBlend 是循环首尾的交叉淡化帧数（要求 range 恰好一个整周期）。stabilize=head 逐帧锁定头部重心（生成视频里角色会边做动作边漂移，锁住之后镜头里的人不再滑动）。face 是播完的朝向，面板据此决定先转身还是镜像播放。",
+  "reference": "idle",
+  "charHeight": 440,
+  "clips": [
+    { "id": "idle", "source": "raw/idle-loop.webm", "loop": true, "face": "front", "title": "待机" },
+    { "id": "wave", "source": "raw/wave.webm", "loop": false, "face": "front", "title": "挥手打招呼" },
+    { "id": "happy", "source": "raw/happy-jump.webm", "loop": false, "face": "front", "title": "开心跳一下" },
+    { "id": "angry", "source": "raw/angry.webm", "loop": false, "face": "front", "title": "生气鼓脸" },
+    { "id": "sleep-in", "source": "raw/sleep-transition.webm", "loop": false, "face": "front", "title": "入睡：打哈欠→眼罩滑落→躺下" },
+
+    { "id": "to-right", "source": "raw/walk-turn.webm", "range": [0, 53], "loop": false,
+      "stabilize": "head", "anchorX": "hips", "face": "right", "title": "转身向右" },
+    { "id": "walk", "source": "raw/walk-turn.webm", "range": [57, 105], "loop": true, "loopBlend": 4,
+      "stabilize": "head", "anchorX": "hips", "face": "right", "title": "走路" },
+    { "id": "to-front", "reverse": "to-right", "speed": 1, "loop": false, "face": "front", "title": "转回正面" },
+    { "id": "run", "source": "raw/run.webm", "range": [66, 102], "loop": true, "loopBlend": 3,
+      "stabilize": "head", "anchorX": "hips", "face": "right", "title": "奔跑" },
+    { "id": "turn", "source": "raw/turn.webm", "range": [12, 112], "step": 2, "loop": false,
+      "stabilize": "head", "anchorX": "hips", "face": "left", "title": "转身（右→左）" },
+
+    { "id": "wake", "reverse": "sleep-in", "speed": 2, "loop": false, "face": "front", "title": "睡醒起床（倒放）" }
+  ],
+  "posters": {
+    "stand": "idle#first",
+    "sleep-hold": "sleep-in#last"
+  }
+}
